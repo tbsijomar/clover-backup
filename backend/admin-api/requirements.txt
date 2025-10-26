@@ -1,0 +1,4 @@
+# Admin backend dependencies
+fastapi
+psycopg2
+sqlalchemy
