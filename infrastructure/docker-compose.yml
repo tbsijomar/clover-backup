@@ -1,0 +1,15 @@
+# Docker Compose file for local development
+version: '3.9'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: clover
+      POSTGRES_PASSWORD: clover
+      POSTGRES_DB: clover
+    ports:
+      - '5432:5432'
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - '8001:8001'

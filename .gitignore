@@ -116,6 +116,15 @@ dist
 # DynamoDB Local files
 .dynamodb/
 
+# Python virtual environment and cache directories
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+venv/
+env/
+
 # Firebase cache directory
 .firebase/
 

@@ -1,0 +1,8 @@
+# Dependencies for Agent Orchestrator
+fastapi
+uvicorn
+psycopg2
+sqlalchemy
+requests
+langchain
+chromadb
