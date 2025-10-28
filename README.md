@@ -5,8 +5,8 @@
 ---
 
 ## Document Metadata
-- **Document Version:** 2.0.0
-- **Last Updated Date:** October 26, 2025
+- **Document Version:** 2.1.0
+- **Last Updated Date:** October 28, 2025
 - **Project Status:** Draft
 - **Implementing Department:** Research & Development
 
@@ -134,18 +134,28 @@
  |    |    |    |-- parsers/           # Document parsers (PDF, DOCX, PPTX)
  |    |    |    |-- services/          # ChromaDB ingestion logic
  |    |    |-- tests/
- |    |-- admin-api/                   # Admin console backend
- |    |    |-- Dockerfile
- |    |    |-- requirements.txt
- |    |    |-- app/                    # API for admin operations
- |-- frontend/                          # Frontend applications
- |    |-- admin-console/               # React admin web interface
- |    |    |-- package.json
- |    |    |-- vite.config.ts
- |    |    |-- src/
- |    |    |    |-- components/        # Reusable React components
- |    |    |    |-- pages/             # Page components
- |    |    |    |-- services/          # API client services
+|    |-- admin-api/                   # Admin console backend
+ |    |    |-- app/                    # FastAPI application package
+ |    |    |-- .env.example            # Environment template
+ |    |    |-- create_admin.py         # Seed initial admin user
+ |    |    |-- start.py                # Pre-flight diagnostics
+ |    |    |-- pytest.ini              # Pytest configuration
+ |    |    |-- run_auth_tests.ps1      # Windows helper for auth suite
+ |    |    |-- tests/                  # Automated API tests
+ |    |    |-- requirements.txt        # Python dependencies
+ |    |    |-- Dockerfile              # Container image
+|-- frontend/                          # Frontend applications
+|    |-- admin-console/               # React admin web interface
+ |    |    |-- src/                    # React components and routes
+ |    |    |    |-- components/        # Reusable UI building blocks
+ |    |    |    |-- pages/             # Routed pages (dashboard, users, profile)
+ |    |    |    |-- services/          # API client helpers
+ |    |    |-- public/                 # Static assets
+ |    |    |-- README_FRONTEND.md      # Module documentation
+ |    |    |-- .env.example            # Environment template
+ |    |    |-- components.json         # shadcn/ui component registry
+ |    |    |-- vite.config.ts          # Vite build configuration
+ |    |    |-- package.json            # NPM metadata
  |    |    |    |-- styles/            # Tailwind CSS styles
  |-- infrastructure/                    # Deployment configurations
  |    |-- docker-compose.yml           # Local development stack
@@ -205,6 +215,12 @@
 - API key rotation per environment
 - Service health monitoring
 - User management with audit logs
+
+**8. Admin API**
+- FastAPI backend for admin console operations
+- JWT-based authentication with access and refresh tokens
+- Service health aggregation across orchestrator, ingestion, ChromaDB, MCP
+- Audit logging for all mutating administrator actions
 
 ### User Interaction Flow
 
@@ -283,6 +299,12 @@ graph TD
 - **Authentication:** Email/password with bcrypt hashing
 - **Authorization:** Admin role with full system access
 - **Session Management:** JWT with 1-hour expiry, refresh token rotation
+
+**Admin API:**
+- **Authentication:** Bearer tokens issued by `/api/v1/auth/login` with refresh support
+- **Authorization:** `UserRole.ADMIN` enforced via FastAPI dependencies and audit middleware
+- **Observability:** `/health` and `/api/v1/dashboard/*` endpoints expose aggregated service metrics
+- **Rate Limiting:** Default 300 requests per minute per admin (configurable via settings)
 
 ### Model-Level Permissions
 
@@ -377,6 +399,8 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8002
 ```
 
+> Tip: run `python start.py` for pre-flight checks and `python create_admin.py` to seed the first admin account before signing in to the console.
+
 **6. Start Frontend**
 ```bash
 cd frontend/admin-console
@@ -394,6 +418,7 @@ npm run dev
 - Access admin console: http://localhost:5173
 - Send test message to Lark bot
 - Check health endpoint: http://localhost:8000/health
+- Verify Admin API health: http://localhost:8002/health
 
 ---
 
@@ -454,6 +479,11 @@ pytest tests/ -v --cov=app
 # Ingestion Service
 cd backend/ingestion-service
 pytest tests/ -v --cov=app
+
+# Admin API
+cd backend/admin-api
+pytest -c pytest.ini -v
+pwsh ./run_auth_tests.ps1  # optional Windows helper for auth suite
 ```
 
 **Frontend:**
@@ -552,7 +582,7 @@ docker-compose up -d
 **Deployment:**
 ```bash
 # Tag production release
-git tag -a v2.0.0 -m "Production release v2.0.0"
+git tag -a v2.1.0 -m "Production release v2.1.0"
 
 # Deploy via CI/CD pipeline (GitHub Actions)
 # Pipeline automatically runs on tag push
@@ -618,6 +648,7 @@ curl https://admin.projectclover.com
 
 | Version | Date | Author | Notes |
 |---------|------|--------|-------|
+| 2.1.0 | 2025-10-28 | Jomar Talambayan | Launched Admin API with JWT auth & health dashboards, delivered React admin console with Tailwind UI, seeded docs & pytest suites for administrative flows |
 | 2.0.0 | 2025-10-26 | Jomar Talambayan | Major architectural update: Lark Bot as primary interface, separate Admin Console, webhook architecture, Lark Base integration, MCP for GitHub/Playwright |
 | 1.0.0 | 2025-10-01 | Jomar Talambayan | Initial concept and requirements gathering |
 
