@@ -8,6 +8,32 @@ Each entry corresponds to a commit or push event across the project.
 
 ---
 
+## [2.1.0] - 2025-10-28
+
+**Author:** Jomar Talambayan
+
+### ✨ New Features
+- Introduced the FastAPI-powered Admin API with JWT auth, refresh tokens, service health dashboards, and audit logging to back the administrative console.
+- Delivered the React + Vite admin console with authentication flows, system dashboard, user lifecycle management, and Direc-compliant UI components.
+
+### 🔧 Technical Improvements
+- Added environment bootstrapping scripts (`start.py`, `create_admin.py`) and `.env.example` templates for the admin service.
+- Published the initial `clover_schema.sql` to align database artifacts with the new admin workloads.
+- Provisioned Vite configuration, shadcn component registry, and linting setup for the admin console workspace.
+
+### 🧪 Testing & QA
+- Created a dedicated pytest suite for the admin API including authentication coverage, logging checks, and reusable fixtures (`pytest.ini`, `run_auth_tests.ps1` helper).
+
+### 📚 Documentation Updates
+- Authored comprehensive guides: `backend/admin-api/README.md`, `backend/admin-api/IMPLEMENTATION_SUMMARY.md`, `frontend/admin-console/README_FRONTEND.md`, plus FastAPI/ChromaDB pattern references.
+- Refreshed the root README and SOP-aligned docs to reflect the new administrative stack.
+
+### 📦 Related Module Updates
+- Updated module(s): `backend/admin-api`, `frontend/admin-console`
+- Refer to module README(s) for details:
+  - `backend/admin-api/README.md`
+  - `frontend/admin-console/README_FRONTEND.md`
+
 ## [2.0.0] - 2025-10-26
 
 **Author:** Jomar Talambayan
@@ -590,6 +616,6 @@ For more details, see [SOP for Writing CHANGELOG.md](./docs/[SOP]WritingCHANGELO
 
 ---
 
-**Last Updated:** October 26, 2025  
+**Last Updated:** October 28, 2025  
 **Document Owner:** Jomar Talambayan  
 **Project Status:** Active Development

@@ -264,7 +264,7 @@ Prompt:
 #### **Document Metadata**
 - **Document Version:** `[Insert Document Version]`
 - **Last Updated Date:** `[Insert Date]`
-- **Current People Navee Version:** `[Insert People Navee Version]`
+- **Current `[Project]` Version:** `[Insert Project Version]`
 
 #### **1. Module Overview**
 - **Purpose:** One-paragraph summary of the module and the problem it solves.

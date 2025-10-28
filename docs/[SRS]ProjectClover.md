@@ -2,10 +2,17 @@
 # Project Clover — Requirements Document
 Implementing Department: Research & Development  
 Document Owner: Jomar Talambayan
-Release Date: 2025-10-21  
-Status: Draft (Version 2.0.0)  
+Release Date: 2025-10-26  
+Status: Draft (Version 2.1.0)  
 
 
+> ## Major Changes in v2.1.0
+>
+> - **🆕 DeepSeek-OCR Integration:** Enhanced document processing with 97% OCR accuracy for complex PDFs, scanned slides, and structured diagrams
+> - **🆕 Modal.com Deployment:** GPU-powered OCR service deployed on Modal A10G instances for cost-efficient, scalable inference
+> - **🆕 OCR Service Architecture:** New modular microservice for OCR processing with asynchronous job queue pattern
+> - **🆕 Enhanced Document Pipeline:** Structured outputs for tables, charts, and formulas feed directly into ChromaDB RAG pipeline
+>
 > ## Major Changes in v2.0.0
 >
 >- **🔄 Lark Bot as Primary Interface:** FCs and Developers interact with Project Clover through Lark messaging instead of custom web UI
@@ -20,9 +27,12 @@ Status: Draft (Version 2.0.0)
 ---
 ## 0. Executive Summary
 
-Project Clover is an internal copilot and diagnostic intelligence platform for Functional Consultants (FCs) and Developers, accessible through Lark Bot messaging. Clover unifies organizational knowledge (Docs/PDF/PPTX, Lark Base issues) with on‑demand GitHub retrieval via MCP and generates Playwright test scripts that can be executed automatically. It is powered by LangGraph Deep Agents, ChromaDB (for documentation RAG), and custom FastAPI services, with persistent data in PostgreSQL.
+Project Clover is an internal copilot and diagnostic intelligence platform for Functional Consultants (FCs) and Developers, accessible through Lark Bot messaging. Clover unifies organizational knowledge (Docs/PDF/PPTX, Lark Base issues) with on‑demand GitHub retrieval via MCP and generates Playwright test scripts that can be executed automatically. It is powered by LangGraph Deep Agents, ChromaDB (for documentation RAG), DeepSeek-OCR for enhanced document understanding, and custom FastAPI services, with persistent data in PostgreSQL.
+
+The system now features advanced OCR capabilities through DeepSeek-OCR integration deployed on Modal.com's GPU infrastructure, achieving ~97% accuracy on complex documents including scanned slides, structured diagrams, and multi-format tables. This enhancement significantly improves RAG accuracy by providing structured outputs that feed directly into the ChromaDB retrieval pipeline.
+
 Users interact with Clover through natural conversation in Lark, while administrators manage the system through a dedicated web console for knowledge base operations, API key management, and system monitoring.
-Why "Clover": Four synergistic pillars — Knowledge (ingestion), Analysis (validation), Creation (tests), Connection (Lark/GitHub MCP) — symbolizing growth and a living network of insights.
+Why "Clover": Four synergistic pillars — Knowledge (enhanced ingestion with OCR), Analysis (validation), Creation (tests), Connection (Lark/GitHub MCP) — symbolizing growth and a living network of insights.
 
 
 ---
@@ -32,9 +42,10 @@ Why "Clover": Four synergistic pillars — Knowledge (ingestion), Analysis (vali
 
 - Provide FCs a conversational Lark Bot interface to validate issues via documentation & system configuration.
 - Provide Developers targeted code navigation via GitHub MCP and generated Playwright tests when config paths are insufficient.
-- Centralize ingestion of documents into ChromaDB via Admin web console; mirror metadata to Lark Base.
+- Centralize ingestion of documents into ChromaDB via Admin web console with enhanced OCR processing for complex PDFs, scanned documents, and structured content; mirror metadata to Lark Base.
+- Deploy DeepSeek-OCR on Modal.com GPU infrastructure for cost-efficient, scalable document processing with ~97% accuracy.
 - Integrate Lark Base to fetch issue context via slash commands (/issue ISSUE-1234) or interactive card selection.
-- Offer Admin tooling via separate web console for per‑environment key management, service health, and knowledge base operations.
+- Offer Admin tooling via separate web console for per‑environment key management, service health, knowledge base operations, and OCR service monitoring.
 - Enable seamless interaction through Lark Bot with OAuth/SSO authentication and job-title-based RBAC.
   
 ### 1.2 Success Metrics (initial)
@@ -44,6 +55,8 @@ Why "Clover": Four synergistic pillars — Knowledge (ingestion), Analysis (vali
 - Adoption: ≥80% weekly active FC/Dev users via Lark Bot; ≥50% of threads start with issue context pull.
 - Automated Tests: ≥25% of escalations include an auto‑generated & executed Playwright test by Phase 3.
 - Response Time: p95 bot response ≤ 5s for simple queries, ≤ 10s for complex queries with RAG + MCP.
+- OCR Accuracy: ≥97% accuracy on document processing; ≤2 minutes ingestion-to-embedding time per document.
+- Enhanced RAG Performance: ≥15% improvement in retrieval relevance due to structured OCR outputs.
   
 
 ---
@@ -54,15 +67,16 @@ Why "Clover": Four synergistic pillars — Knowledge (ingestion), Analysis (vali
 
 - Lark Bot Interface: Primary interaction channel for FCs/Devs; conversational AI with issue context, RAG, test generation.
 - Admin Web Console: Separate React-based interface for administrators to manage knowledge base, API keys, services, users.
-- Ingestion of PDF/DOCX/PPTX to ChromaDB via Admin console; metadata mirrored to Lark Base.
-- Conversational agent using LangChain + LangGraph Deep Agents with RAG (ChromaDB).
+- Enhanced Document Ingestion: PDF/DOCX/PPTX processing via DeepSeek-OCR with structured output extraction (tables, charts, formulas) to ChromaDB; metadata mirrored to Lark Base.
+- OCR Service: Modal.com-deployed FastAPI service with A10G GPU instances for DeepSeek-OCR inference; asynchronous job queue pattern with fallback handling.
+- Conversational agent using LangChain + LangGraph Deep Agents with enhanced RAG (ChromaDB + structured OCR outputs).
 - Lark Base integration: 
   - Issue row retrieval via slash commands (/issue <id>) or interactive card selection
   - Document metadata and ingestion audit logs stored in Base
 - GitHub via MCP: repository search, file retrieval, code navigation without embedding into vector DB.
 - Playwright agent: generate and execute tests via MCP; results displayed in Lark with downloadable artifacts.
-- Admin Console: Health Services, Key Management (per environment), Knowledge Base, User Management.
-- PostgreSQL for auth, profiles, key conversations, test runs, keys metadata, telemetry.
+- Admin Console: Health Services, Key Management (per environment), Knowledge Base, User Management, OCR Service monitoring.
+- PostgreSQL for auth, profiles, key conversations, test runs, keys metadata, telemetry, OCR job tracking.
 - Lark OAuth/SSO for FC/Dev authentication; job-title-based RBAC.
 - Webhook-based architecture: Agent Orchestrator processes Lark Bot events.
   
@@ -236,25 +250,27 @@ AC:
 │   • Response formatting for Lark messages                            │
 │   • Authentication token validation (Lark OAuth tokens)              │
 └─────────────────────────────────────────────────────────────────────┘
-           ↓                    ↓                    ↓
-    [ChromaDB]          [PostgreSQL]         [Ingestion Service]
-    Vector Store        Operational DB        FastAPI
-    ───────────         ──────────────        ────────
-    • Doc embeddings    • Key conversations   • Doc parsing
-    • Hybrid search     • Test runs           • Chunking
-    • Metadata filter   • API keys metadata   • Embedding
-                        • Telemetry           • ChromaDB upsert
-                        • Audit logs          • Lark Base sync
-                                                      ↑
+           ↓                    ↓                    ↓                ↓
+    [ChromaDB]          [PostgreSQL]         [Ingestion Service]   [OCR Service]
+    Vector Store        Operational DB        FastAPI              Modal.com
+    ───────────         ──────────────        ────────            ─────────
+    • Enhanced          • Key conversations   • Doc parsing        • DeepSeek-OCR
+      embeddings        • Test runs           • OCR job queue      • A10G GPU
+    • Hybrid search     • API keys metadata   • Chunking           • Async inference
+    • Metadata filter   • Telemetry          • Embedding          • Structured output
+    • Structured OCR    • Audit logs         • ChromaDB upsert    • /ocr, /result APIs
+      outputs           • OCR job tracking   • Lark Base sync     • Health monitoring
+                                                      ↑                     ↑
 ┌─────────────────────────────────────────────────────────────────────┐
 │         Admin Web Console (React + Vite + Tailwind + shadcn)        │
 │   ────────────────────────────────────────────────────────────      │
 │   • Separate authentication (email/password)                         │
-│   • Services health dashboard                                        │
+│   • Services health dashboard (includes OCR service status)          │
 │   • Key management (per environment)                                 │
 │   • Knowledge base management (document upload/delete)               │
 │   • User management (invite/deactivate/audit)                        │
 │   • System metrics and telemetry views                               │
+│   • OCR service monitoring and job queue status                      │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -273,7 +289,7 @@ AC:
 [Intent & Planner Node]
    ├─(slash command: /issue)→ [Lark Base Fetcher] → [Context Setter] → [Acknowledge]
    ├─(slash command: /search)→ [PostgreSQL Query] → [Format Results] → [Reply]
-   ├─(config question)→ [ChromaDB Retriever] → [RAG Analyzer] → [Formatted Answer]
+   ├─(config question)→ [Enhanced ChromaDB Retriever] → [RAG Analyzer] → [Formatted Answer]
    ├─(code question)→ [GitHub MCP] → [Code Analyzer] → [Formatted Code]
    ├─(test request)→ [Playwright Generator] → [Test Display + Execution Options]
    └─(test execution)→ [Playwright MCP Runner] → [Results Formatter] → [Artifact Upload]
@@ -283,6 +299,11 @@ AC:
 [Lark Message API] → Send reply to user
    ↓
 [PostgreSQL Logger] → Store key conversations & metrics
+
+Document Ingestion Flow (Admin Console):
+[Document Upload] → [Ingestion Service] → [OCR Service (Modal)] → [DeepSeek-OCR Processing]
+   ↓
+[Structured Output] → [Chunking & Embedding] → [ChromaDB Upsert] → [Lark Base Sync]
 ```
 
 ```mermaid
@@ -304,7 +325,7 @@ flowchart TD
     H2 --> H3[Reply]
 
     %% Config question
-    F -->|Config Question| I1[ChromaDB Retriever]
+    F -->|Config Question| I1[Enhanced ChromaDB Retriever\nwith Structured OCR Data]
     I1 --> I2[RAG Analyzer]
     I2 --> I3[Formatted Answer]
 
@@ -326,6 +347,15 @@ flowchart TD
     F --> M[Response Builder\nFormat for Lark markdown, cards, buttons]
     M --> N[Lark Message API\nSend reply to user]
     N --> O[PostgreSQL Logger\nStore key conversations and metrics]
+
+    %% Document Ingestion Flow (Admin Console)
+    P[Document Upload\nAdmin Console] --> Q[Ingestion Service]
+    Q --> R[OCR Service\nModal.com]
+    R --> S[DeepSeek-OCR Processing\nA10G GPU]
+    S --> T[Structured Output\nTables, Charts, Formulas]
+    T --> U[Chunking & Embedding]
+    U --> V[ChromaDB Upsert]
+    V --> W[Lark Base Sync]
 ```
 
 ---
@@ -857,14 +887,51 @@ flowchart TD
   
 ### 7.4 Retrieval & Knowledge
 
-- FR‑KB‑01: Ingest PDF/DOCX/PPTX via Admin console; configurable chunking strategy.
-- FR‑KB‑02: Metadata tagging (system/module/version/tags) for precise filtering.
-- FR‑KB‑03: ChromaDB hybrid retriever (dense+keyword); top‑k configurable; score threshold; deduplication.
-- FR‑KB‑04: Citation formatting in Lark messages with document name, page/section, and relevance score.
-- FR‑KB‑05: GitHub MCP for repo search/file fetch; no embeddings; metadata caching in PostgreSQL for telemetry.
-- FR‑KB‑06: Search results formatted with inline code snippets and file paths.
-  
-### 7.5 Test Automation (Playwright)
+- FR‑KB‑01: Enhanced document ingestion via Admin console with DeepSeek-OCR processing for complex PDFs, scanned documents, and structured content; configurable chunking strategy.
+- FR‑KB‑02: OCR Service integration via Modal.com with A10G GPU instances for scalable, cost-efficient inference.
+- FR‑KB‑03: Structured OCR output extraction including tables, charts, formulas, and layout information with ~97% accuracy.
+- FR‑KB‑04: Metadata tagging (system/module/version/tags) for precise filtering, including OCR processing metadata.
+- FR‑KB‑05: Enhanced ChromaDB hybrid retriever (dense+keyword) with structured OCR data; top‑k configurable; score threshold; deduplication.
+- FR‑KB‑06: Citation formatting in Lark messages with document name, page/section, relevance score, and OCR confidence indicators.
+- FR‑KB‑07: GitHub MCP for repo search/file fetch; no embeddings; metadata caching in PostgreSQL for telemetry.
+- FR‑KB‑08: Search results formatted with inline code snippets and file paths.
+
+### 7.5 OCR Service (DeepSeek-OCR on Modal.com)
+
+- FR‑OCR‑01: FastAPI service deployed on Modal.com with endpoints:
+  - POST /ocr - Accept document upload and initiate OCR job
+  - GET /result/{job_id} - Retrieve OCR processing results
+  - GET /healthz - Health check endpoint
+  - GET /metrics - Prometheus-compatible metrics
+- FR‑OCR‑02: Asynchronous job queue pattern for OCR processing:
+  - Job status tracking (PENDING, PROCESSING, COMPLETED, FAILED)
+  - Job metadata stored in PostgreSQL
+  - Queue processing with exponential backoff and retry logic
+- FR‑OCR‑03: DeepSeek-OCR model inference with A10G GPU:
+  - Model loading and caching on Modal volume
+  - Batch processing for efficiency
+  - Memory-optimized inference pipeline
+- FR‑OCR‑04: Structured output generation:
+  - Plain text extraction with position coordinates
+  - Table detection and extraction (CSV/JSON format)
+  - Chart/diagram analysis and description
+  - Formula recognition and LaTeX output
+  - Layout analysis (headers, paragraphs, lists)
+- FR‑OCR‑05: Fallback handling and error recovery:
+  - Fallback to PaddleOCR if DeepSeek-OCR fails
+  - Cached results for re-processing requests
+  - Graceful degradation if Modal service unavailable
+- FR‑OCR‑06: Integration with Ingestion Service:
+  - Ingestion Service triggers OCR jobs via API calls
+  - Results consumed and integrated into chunking pipeline
+  - OCR metadata stored for provenance tracking
+- FR‑OCR‑07: Performance monitoring and optimization:
+  - Processing time tracking per document type/size
+  - GPU utilization metrics
+  - Cost tracking (Modal compute usage)
+  - Accuracy metrics collection
+
+### 7.6 Test Automation (Playwright)
 
 - FR‑TEST‑01: Generate Playwright tests from:
   - Issue context + documentation RAG
@@ -894,7 +961,7 @@ flowchart TD
   - Artifact URIs (in Lark or object storage)
 - FR‑TEST‑08: Allow test re-run with parameter overrides from Lark interface.
   
-### 7.6 Conversation Management
+### 7.7 Conversation Management
 
 - FR‑CONV‑01: Store key conversations in PostgreSQL with fields:
   - conversation_id (unique)
@@ -925,7 +992,7 @@ flowchart TD
   - Archive old conversations (>6 months) to separate table for performance
   - Admin can export/delete conversations via web console
     
-### 7.7 Authentication & Authorization
+### 7.8 Authentication & Authorization
 
 - FR‑AUTH‑01: For FCs/Developers (Lark Bot):
   - Lark OAuth 2.0 / SSO authentication
@@ -963,17 +1030,24 @@ flowchart TD
 
 - Bot Response Time:
   - p95 ≤ 5s for simple queries (direct knowledge, no RAG)
-  - p95 ≤ 10s for RAG queries (ChromaDB retrieval + LLM generation)
+  - p95 ≤ 10s for enhanced RAG queries (ChromaDB retrieval with structured OCR data + LLM generation)
   - p95 ≤ 15s for GitHub MCP queries (repo search + file fetch)
   - p95 ≤ 60s for test generation + execution (stream progress)
+- OCR Service Performance:
+  - Document processing: ≤2 minutes ingestion-to-embedding time per document
+  - DeepSeek-OCR inference: p95 ≤ 30s per page on A10G GPU
+  - Modal cold start time: ≤15s for GPU instance initialization
+  - OCR accuracy: ≥97% on complex documents (tables, charts, formulas)
 - Admin Console:
   - Page load time ≤ 2s (initial load)
-  - Document upload: handle files up to 50MB; progress indicator
+  - Document upload: handle files up to 100MB; progress indicator with OCR status
   - Dashboard metrics refresh every 30s (auto-polling)
+  - OCR job queue status updated in real-time
 - Database:
-  - ChromaDB query latency p95 ≤ 500ms
+  - ChromaDB query latency p95 ≤ 500ms (including structured OCR data)
   - PostgreSQL query latency p95 ≤ 100ms
   - Conversation search results returned within 2s
+  - OCR job status queries p95 ≤ 50ms
     
 ### 8.2 Scalability
 
@@ -982,12 +1056,18 @@ flowchart TD
   - Admin console: 5-10 concurrent admin users
 - Throughput:
   - Handle 1000+ messages/day via Lark Bot
-  - Support 50+ document ingestion jobs/day
+  - Support 100+ document ingestion jobs/day with OCR processing
   - Execute 100+ Playwright tests/day
+  - OCR processing: 500+ pages/day on Modal A10G instances
+- OCR Service Scaling:
+  - Dynamic GPU scaling via Modal job queue and autoscaling
+  - Multiple A10G instances for parallel processing
+  - Queue depth monitoring and auto-scaling triggers
 - Storage:
-  - ChromaDB: 100,000+ document chunks (initial target)
-  - PostgreSQL: 1M+ message records; 10K+ conversations
-  - Lark Base: 10K+ issue records; 1K+ document metadata records
+  - ChromaDB: 200,000+ document chunks (including enhanced OCR content)
+  - PostgreSQL: 1M+ message records; 10K+ conversations; 50K+ OCR job records
+  - Lark Base: 10K+ issue records; 2K+ document metadata records
+  - Modal volume storage: Model weights and intermediate results caching
     
 ### 8.3 Reliability
 
@@ -995,15 +1075,19 @@ flowchart TD
   - Agent Orchestrator: 99.5% uptime (monthly)
   - Lark Bot webhook endpoint: 99.9% uptime
   - Admin Console: 99% uptime (non-critical)
+  - OCR Service (Modal): 99% uptime (managed Modal infrastructure)
 - Fault Tolerance:
   - Webhook retries with exponential backoff (Lark platform handles)
   - Graceful degradation if ChromaDB unavailable (fallback to search with no RAG)
   - MCP connection failures logged; user notified in Lark
   - Database connection pooling with automatic reconnection
+  - OCR Service fallback: PaddleOCR if DeepSeek-OCR fails; cached results for re-processing
+  - Modal service unavailable: graceful degradation with basic text extraction
 - Data Durability:
   - PostgreSQL: Daily backups + PITR (point-in-time recovery)
   - ChromaDB: Volume snapshots daily
   - Lark Base: Managed by Lark platform (enterprise-grade durability)
+  - Modal: Persistent volumes for model weights and intermediate results
     
 ### 8.4 Security
 
@@ -1051,20 +1135,30 @@ flowchart TD
   - Log levels: DEBUG, INFO, WARN, ERROR
   - Centralized logging via ELK stack or equivalent
   - Sensitive data redacted automatically
+  - OCR processing logs with job IDs and performance metrics
 - Metrics:
   - Request counts, latencies, error rates per endpoint
-  - RAG retrieval metrics: hit rate, avg. relevance score
+  - Enhanced RAG retrieval metrics: hit rate, avg. relevance score, OCR data impact
   - Test execution metrics: success rate, duration
   - User engagement: messages/day, active users, feature usage
+  - OCR Service metrics:
+    - Processing time per document type/size
+    - GPU utilization and cost tracking
+    - Accuracy metrics (confidence scores)
+    - Job queue depth and processing throughput
+    - Modal infrastructure usage and costs
 - Tracing:
   - OpenTelemetry instrumentation across all services
   - Trace webhook event → agent orchestration → tool calls → response
   - Distributed tracing for MCP calls (GitHub, Playwright, Lark)
+  - OCR processing traces: ingestion → OCR job → structured output → embedding
 - Alerting:
   - Error rate > 5% for 5 minutes → PagerDuty alert
   - Response time p95 > 15s for 10 minutes → Slack alert
   - Service down (health check fail) → Immediate alert
   - Database connection pool exhausted → Warning alert
+  - OCR job queue backup (>50 jobs pending) → Warning alert
+  - Modal GPU instance failures → Critical alert
     
 ### 8.7 Maintainability
 

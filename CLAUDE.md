@@ -1,0 +1,595 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+---
+
+## Project Overview
+
+**Project Clover** is an AI-powered copilot platform accessible through **Lark Bot messaging**, designed for Functional Consultants (FCs) and Developers. It provides conversational AI assistance for issue validation, code navigation, and automated test generation.
+
+**Primary Interface:** Lark Bot (conversational messaging)
+**Admin Interface:** React web console (admin-console)
+**Core Technology:** LangGraph Deep Agents with FastAPI backend
+
+---
+
+## Repository Structure
+
+```
+project_clover/
+├── backend/
+│   ├── agent-orchestrator/     # Main LangGraph agent service (Port 8000)
+│   ├── ingestion-service/      # Document processing with Celery (Port 8001)
+│   └── admin-api/              # Admin console backend (Port 8002)
+├── frontend/
+│   └── admin-console/          # React + Vite + Tailwind admin UI
+├── infrastructure/
+│   ├── docker-compose.yml      # Local development stack
+│   └── kubernetes/             # K8s deployment manifests
+└── docs/                       # Project documentation
+```
+
+---
+
+## Development Commands
+
+### Local Development Setup
+
+**Start infrastructure services:**
+```bash
+cd infrastructure
+docker-compose up -d postgres chromadb
+```
+
+**Backend Services (Python 3.11+):**
+
+```bash
+# Agent Orchestrator (Main Service)
+cd backend/agent-orchestrator
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# Ingestion Service (Document Processing)
+cd backend/ingestion-service
+pip install -r requirements.txt
+# Terminal 1: Start FastAPI server
+uvicorn app.main:app --reload --port 8001
+# Terminal 2: Start Celery worker
+celery -A app.tasks worker --loglevel=info
+
+# Admin API
+cd backend/admin-api
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8002
+```
+
+**Frontend (Node.js 18+):**
+
+```bash
+cd frontend/admin-console
+npm install
+npm run dev          # Start dev server (http://localhost:5173)
+npm run build        # Production build
+npm run lint         # ESLint check
+npm run preview      # Preview production build
+```
+
+### Testing
+
+**Backend Tests:**
+```bash
+# Run all tests with coverage
+cd backend/agent-orchestrator
+pytest tests/ -v --cov=app
+
+# Run specific test file
+pytest tests/test_agent.py -v
+
+# Run integration tests
+pytest tests/integration/ -v
+```
+
+**Frontend Tests:**
+```bash
+cd frontend/admin-console
+npm run test         # Run unit tests
+npm run test:e2e     # Run end-to-end tests
+```
+
+### Database Management
+
+**Initialize database:**
+```bash
+cd backend/agent-orchestrator
+python -m alembic upgrade head
+```
+
+**Create new migration:**
+```bash
+python -m alembic revision --autogenerate -m "description"
+```
+
+**Reset database (dev only):**
+```bash
+docker-compose down -v
+docker-compose up -d postgres
+python -m alembic upgrade head
+```
+
+---
+
+## Architecture Overview
+
+### Three-Service Backend Architecture
+
+**1. Agent Orchestrator** (`backend/agent-orchestrator/`)
+- **Purpose:** Core LangGraph agent orchestration and webhook handling
+- **Key Components:**
+  - `app/main.py` - FastAPI application entry point
+  - `app/api/webhooks.py` - Lark webhook handlers (`/api/webhooks/lark`)
+  - `app/api/agent.py` - Direct agent endpoints (`/api/agent/chat`)
+  - `app/services/agent.py` - LangGraph state machine implementation
+  - `app/services/chromadb.py` - Vector database client for RAG
+  - `app/services/lark.py` - Lark API integration
+  - `app/services/auth.py` - OAuth/SSO authentication
+- **Dependencies:** FastAPI, LangChain, LangGraph, SQLAlchemy, chromadb, asyncpg
+
+**2. Ingestion Service** (`backend/ingestion-service/`)
+- **Purpose:** Async document processing and ChromaDB ingestion
+- **Key Components:**
+  - `app/main.py` - FastAPI endpoints for job submission
+  - `app/tasks.py` - Celery tasks for document processing
+- **Pipeline:** Upload → Parse (PDF/DOCX/PPTX) → Chunk (500 tokens, 50 overlap) → Embed (OpenAI) → Store (ChromaDB)
+- **Dependencies:** FastAPI, Celery, Redis, pypdf, python-docx, python-pptx, chromadb
+
+**3. Admin API** (`backend/admin-api/`)
+- **Purpose:** Backend for React admin console (currently placeholder)
+- **Planned Features:** User management, knowledge base admin, API key rotation, metrics
+
+### Frontend Architecture
+
+**Admin Console** (`frontend/admin-console/`)
+- **Framework:** React 19 + TypeScript + Vite
+- **Styling:** Tailwind CSS 4 + shadcn/ui components
+- **Key Features:**
+  - Document upload and management
+  - System health monitoring
+  - User management
+  - API key rotation
+- **Entry Point:** `src/main.tsx`
+- **Components:** `src/components/` (shadcn/ui-based)
+- **Pages:** `src/pages/`
+
+### External Integrations
+
+**Lark Platform:**
+- Bot API for messaging (`im:message`, `im:message:send` permissions)
+- Lark Base for issue tracking
+- OAuth/SSO for authentication
+- Interactive cards for UI elements
+
+**ChromaDB (Vector Database):**
+- HTTP client connection to `chromadb-server:8001`
+- Collections: `direc_docs_main_v1`, `direc_docs_pnx_v1`, `direc_docs_sap_v1`
+- Embedding: OpenAI `text-embedding-3-small` (1536 dims)
+- See `docs/chromadb_patterns.md` for usage patterns
+
+**GitHub MCP (Model Context Protocol):**
+- Real-time repository search without pre-embedding
+- Tools: `github_search_code`, `github_get_file_contents`, `github_list_commits`
+- Config: Uses `@modelcontextprotocol/server-github` via npx
+
+**Playwright MCP:**
+- Test generation: `playwright_generate` (natural language → JS test)
+- Test execution: `playwright_run` (captures logs, screenshots, videos)
+- Config: Uses `@modelcontextprotocol/server-playwright` via npx
+
+**PostgreSQL:**
+- Database: `clover` (user: `clover`, password: `clover` in dev)
+- Tables: `users`, `conversations`, `messages`, `documents`, `test_runs`, `api_keys`
+- Connection pooling: pool_size=10, max_overflow=20
+
+**Redis:**
+- Celery task broker for ingestion service
+- Cache for Lark API responses (5-minute TTL)
+- Session storage
+
+---
+
+## LangGraph Agent Architecture
+
+### State Machine Pattern
+
+The agent uses a conditional routing state machine with **8 core nodes**:
+
+1. **Intent Parser** - Classifies user intent, detects slash commands
+2. **Issue Fetcher** - Retrieves Lark Base issue context
+3. **RAG Retriever** - ChromaDB semantic search for documentation
+4. **Code Searcher** - GitHub MCP repository search
+5. **Test Generator** - Playwright MCP test script generation
+6. **Test Runner** - Playwright test execution with artifacts
+7. **Conversation Search** - PostgreSQL full-text search
+8. **Response Builder** - Final response compilation and formatting
+
+### Agent State Structure
+
+```python
+class AgentState(TypedDict):
+    messages: list                    # Conversation history
+    user_id: str                      # Lark user ID
+    user_role: str                    # "fc" or "developer"
+    issue_context: dict | None        # Lark Base issue data
+    retrieved_docs: list[dict]        # ChromaDB results
+    code_snippets: list[dict]         # GitHub MCP results
+    test_runs: list[dict]             # Playwright results
+    next_action: str | None           # Routing decision
+```
+
+### Key Files
+
+- **Agent Definition:** `backend/agent-orchestrator/app/services/agent.py`
+- **LangGraph Patterns:** `docs/langgraph_patterns.md`
+- **Agent Nodes Documentation:** `docs/agent_nodes.md`
+
+---
+
+## ChromaDB Integration
+
+### Collection Naming Convention
+
+```python
+# Pattern: {domain}_{purpose}_v{version}
+"direc_docs_main_v1"       # General documentation
+"direc_docs_pnx_v1"        # PeopleNaveeX-specific
+"direc_docs_sap_v1"        # SAP-specific
+```
+
+### Standard Metadata Schema
+
+```python
+{
+    "source_filename": "Payroll_Config.pdf",
+    "source_uri": "s3://docs/payroll_config.pdf",
+    "system": "PeopleNaveeX",           # PeopleNaveeX, SAP, Custom
+    "module": "Payroll",                # GL, AP, AR, Payroll, etc.
+    "version": "17.8.6.47",
+    "page": 42,
+    "section": "Account Mapping",
+    "chunk_index": 78,
+    "ingest_job_id": "uuid",
+    "ingested_at": "2025-10-21T14:32Z",
+    "user_role": "fc",                  # "fc", "developer", or None
+    "tags": ["configuration", "gl-mapping"]
+}
+```
+
+### Query Patterns
+
+**Basic query:**
+```python
+collection.query(
+    query_texts=["How do I configure GL mapping?"],
+    n_results=5,
+    where={"system": "PeopleNaveeX", "module": "GL"},
+    include=["documents", "metadatas", "distances"]
+)
+```
+
+**Role-based access control:**
+```python
+where_filter = {
+    "$or": [
+        {"user_role": user_role},
+        {"user_role": {"$exists": False}}  # Public docs
+    ]
+}
+```
+
+**See:** `docs/chromadb_patterns.md` for comprehensive examples
+
+---
+
+## Authentication & Authorization
+
+### User Roles
+
+- **FC (Functional Consultant):** Read docs, search conversations, view tests
+- **Developer:** All FC permissions + GitHub access + test execution
+- **Admin:** Full system access via web console
+
+### Lark OAuth Flow
+
+1. User messages Lark Bot → Webhook to `/api/webhooks/lark`
+2. Verify webhook signature (`app/services/lark.py:verify_webhook_signature()`)
+3. Extract `user_id` from Lark event
+4. Validate OAuth token with Lark API (`app/services/auth.py:validate_lark_token()`)
+5. Map job title to role (`app/services/auth.py:get_user_role()`)
+6. Create/retrieve session (`app/services/auth.py:create_session()`)
+
+### Admin Console Authentication
+
+- Email/password with bcrypt hashing
+- JWT token (1-hour expiry) + refresh token (7-day expiry)
+- Token rotation on refresh
+
+---
+
+## Data Flow Examples
+
+### FC Documentation Query
+
+```
+User: "How do I configure GL mapping?"
+  ↓
+Lark → Webhook → Agent Orchestrator
+  ↓
+[Intent Parser] → "configuration" intent
+  ↓
+[RAG Retriever] → ChromaDB query
+  - Filter: system="PeopleNaveeX", module="GL"
+  - Returns: Top-5 docs with citations
+  ↓
+[Response Builder] → Format response with citations
+  ↓
+Send to Lark → Display to user
+  ↓
+Store in PostgreSQL (conversation history)
+```
+
+### Developer Test Generation
+
+```
+User: "Generate test for payroll posting"
+  ↓
+[RAG Retriever] → ChromaDB: "payroll posting"
+  ↓
+[Code Searcher] → GitHub MCP: "payroll posting"
+  ↓
+[Test Generator] → Playwright MCP
+  - Input: description + docs + code
+  - Output: JavaScript Playwright test
+  ↓
+Display test in Lark with [▶️ Run Test] button
+  ↓
+User clicks Run → [Test Runner] → Execute & capture artifacts
+  ↓
+Results sent to Lark as interactive card
+```
+
+### Document Ingestion
+
+```
+Admin uploads PDF via web console
+  ↓
+Admin API: POST /api/admin/documents/upload
+  ↓
+Ingestion Service: Celery task queued
+  ↓
+[parse_pdf] → Extract text (or DeepSeek-OCR if complex)
+  ↓
+[chunk_text] → Split with 200-char overlap
+  ↓
+[generate_embeddings] → OpenAI embeddings
+  ↓
+[store_in_chromadb] → Batch insert with metadata
+  ↓
+Sync metadata to Lark Base
+  ↓
+Update job status in PostgreSQL
+```
+
+---
+
+## Environment Variables
+
+**Required for all services:**
+
+```bash
+# Lark Integration
+LARK_APP_ID=<app-id>
+LARK_APP_SECRET=<secret>
+
+# OpenAI
+OPENAI_API_KEY=<key>
+
+# GitHub
+GITHUB_TOKEN=<personal-access-token>
+
+# Database
+DATABASE_URL=postgresql://clover:clover@localhost:5432/clover
+
+# Redis
+REDIS_URL=redis://localhost:6379/0
+
+# ChromaDB
+CHROMADB_URL=http://localhost:8001
+
+# Optional
+MODAL_TOKEN=<for-ocr-service>
+LOG_LEVEL=INFO
+ENV=development|staging|production
+```
+
+---
+
+## Error Handling & Resilience
+
+### Graceful Degradation
+
+**ChromaDB unavailable:**
+- Falls back to empty document list
+- Agent responds with general knowledge only
+- User notified: "Documentation search unavailable"
+
+**GitHub MCP timeout:**
+- Retries up to 3 times with exponential backoff
+- Falls back to suggesting file paths based on naming patterns
+- Error message: "Code search unavailable"
+
+**Lark API errors:**
+- Response queued in PostgreSQL
+- Retry mechanism via Celery
+- Fallback: Direct DM to user
+
+### Retry Logic
+
+Uses `tenacity` library for exponential backoff:
+
+```python
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=2, max=10)
+)
+async def call_external_service():
+    ...
+```
+
+---
+
+## Key Design Patterns
+
+1. **State Machine with Conditional Routing** - LangGraph agents for multi-step workflows
+2. **Async/Await Throughout** - FastAPI + asyncio for I/O-bound operations
+3. **Task Queue Pattern** - Celery for long-running document processing
+4. **MCP (Model Context Protocol)** - Standardized tool integration (GitHub, Playwright)
+5. **RAG (Retrieval-Augmented Generation)** - ChromaDB vector search + LLM synthesis
+6. **Checkpointing** - PostgreSQL-backed LangGraph state persistence
+
+---
+
+## Important Code Locations
+
+**Agent orchestration logic:**
+- `backend/agent-orchestrator/app/services/agent.py:create_agent_graph()`
+- `backend/agent-orchestrator/app/services/agent.py:process_user_message()`
+
+**Document processing:**
+- `backend/ingestion-service/app/tasks.py:ingest_document_task()`
+- `backend/ingestion-service/app/tasks.py:chunk_text()`
+
+**Lark integration:**
+- `backend/agent-orchestrator/app/services/lark.py:verify_webhook_signature()`
+- `backend/agent-orchestrator/app/services/lark.py:send_message()`
+- `backend/agent-orchestrator/app/services/lark.py:fetch_issue_from_base()`
+
+**ChromaDB operations:**
+- `backend/agent-orchestrator/app/services/chromadb.py`
+- See `docs/chromadb_patterns.md` for patterns
+
+**Authentication:**
+- `backend/agent-orchestrator/app/services/auth.py:validate_lark_token()`
+- `backend/agent-orchestrator/app/services/auth.py:get_user_role()`
+
+---
+
+## Common Development Tasks
+
+### Adding a New Agent Node
+
+1. Define node function in `backend/agent-orchestrator/app/services/agent.py`
+2. Add node to graph: `graph.add_node("node_name", node_function)`
+3. Define conditional edges for routing
+4. Update `AgentState` TypedDict if adding new state fields
+5. Add unit tests in `backend/agent-orchestrator/tests/`
+
+### Adding a New ChromaDB Collection
+
+1. Define collection name in config following pattern: `{domain}_{purpose}_v{version}`
+2. Create collection with proper embedding function (OpenAI recommended)
+3. Set HNSW parameters in metadata: `{"hnsw:space": "cosine", "hnsw:M": 16}`
+4. Update ingestion service to target new collection
+5. Update query logic to include new collection
+
+### Adding a New MCP Tool
+
+1. Install MCP server: `npm install -g @modelcontextprotocol/server-{tool}`
+2. Configure in `app/config.py` with command and args
+3. Add connection logic in `app/services/agent.py`
+4. Create node function to invoke tool
+5. Add to LangGraph routing logic
+6. Test connection and error handling
+
+### Modifying Database Schema
+
+1. Update SQLAlchemy models in `backend/agent-orchestrator/app/models/`
+2. Generate migration: `alembic revision --autogenerate -m "description"`
+3. Review generated migration in `alembic/versions/`
+4. Test migration: `alembic upgrade head`
+5. Update relevant service code to use new schema
+
+---
+
+## Performance Considerations
+
+**ChromaDB Batching:**
+- Use batch_size=100-500 for ingestion
+- See `docs/chromadb_patterns.md:add_documents_batch()` for implementation
+
+**Database Connection Pooling:**
+- SQLAlchemy pool_size=10, max_overflow=20
+- Enable `pool_pre_ping=True` for connection health checks
+
+**Caching Strategy:**
+- Lark API responses: Redis 5-minute TTL
+- User sessions: Redis for fast lookup
+- Query results: LRU cache with MD5 hash keys
+
+**Rate Limiting:**
+- User: 60 requests/minute
+- Admin: 300 requests/minute
+- Webhook: 1000 requests/minute
+
+---
+
+## Deployment
+
+### Docker Compose (Local)
+
+```bash
+cd infrastructure
+docker-compose up -d
+# Access:
+# - PostgreSQL: localhost:5432
+# - ChromaDB: localhost:8001
+```
+
+### Kubernetes (Production)
+
+```bash
+# Build images
+docker build -t project-clover/agent-orchestrator:latest backend/agent-orchestrator
+docker build -t project-clover/ingestion-service:latest backend/ingestion-service
+docker build -t project-clover/admin-console:latest frontend/admin-console
+
+# Deploy
+kubectl apply -f infrastructure/kubernetes/
+```
+
+---
+
+## Documentation References
+
+- **Executive Summary:** `docs/[ES]ProjectClover.md` - Leadership overview
+- **Requirements Specification:** `docs/[SRS]ProjectClover.md` - Detailed technical specs
+- **ChromaDB Patterns:** `docs/chromadb_patterns.md` - Vector DB usage guide
+- **LangGraph Patterns:** `docs/langgraph_patterns.md` - Agent design patterns
+- **MCP Integration:** `docs/mcp_integration.md` - GitHub/Playwright MCP setup
+- **Agent Nodes:** `docs/agent_nodes.md` - Node-by-node documentation
+
+---
+
+## Project Versioning
+
+**Current Version:** 2.1.0
+**Release Date:** October 26, 2025
+**Major Changes from v1.0.0:**
+- Lark Bot as primary interface (replaced custom web UI)
+- Separate Admin Console (React + Vite + Tailwind)
+- Webhook architecture (asynchronous processing)
+- Lark Base integration for issue tracking
+- GitHub MCP and Playwright MCP integrations
+- PostgreSQL conversation history
+- OAuth/SSO authentication
+
+See `CHANGELOG` for detailed commit history.

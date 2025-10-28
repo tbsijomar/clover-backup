@@ -11,16 +11,18 @@
 
 Project Clover is an **AI-powered assistant** accessible through **Lark messaging** that helps Functional Consultants and Developers:
 
-✅ **Validate issues** against documentation instantly  
+✅ **Validate issues** against documentation instantly with enhanced OCR processing  
 ✅ **Search code** in GitHub repositories  
 ✅ **Generate and run tests** automatically  
 ✅ **Find past conversations** when needed  
+✅ **Process complex documents** with 97% accuracy using DeepSeek-OCR
 
 **Key Benefits:**
 - ⏱️ **30% faster issue resolution**
 - 🎯 **40% reduction in developer escalations**
-- 📚 **Centralized knowledge** accessible via chat
+- 📚 **Enhanced knowledge processing** with advanced OCR for scanned docs, tables, and charts
 - 🤖 **Automated testing** saves hours of manual work
+- 💰 **Cost-efficient OCR** powered by Modal.com GPU infrastructure
 
 ---
 
@@ -70,17 +72,19 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 │         PROJECT CLOVER (AI Brain)                       │
 │                                                          │
 │  🤖 Agent → Understands questions                       │
-│  📚 Documentation Search → Finds answers                │
+│  📚 Enhanced Documentation Search → Finds answers       │
 │  💻 Code Search → Locates relevant code                 │
 │  🧪 Test Generator → Creates & runs tests              │
+│  🔍 DeepSeek-OCR → Processes complex documents          │
 └─────────────────────────────────────────────────────────┘
                          ↓
 ┌─────────────────────────────────────────────────────────┐
-│              DATA STORAGE                                │
+│              DATA STORAGE & PROCESSING                   │
 │                                                          │
-│  📖 Documents → Stored for fast search                  │
+│  📖 Documents → Enhanced with OCR processing             │
 │  💬 Conversations → Saved for history                   │
 │  🔐 API Keys → Secured in vault                         │
+│  ⚡ Modal.com → GPU-powered OCR service                 │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -126,20 +130,63 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 6. Test creation automated (vs. 2 hours manual work)
 ```
 
-### Scenario 3: Admin Uploads Documentation
+### Scenario 3: Admin Uploads Complex Documentation
 
 ```
 1. Admin logs into web console
    ↓
-2. Uploads PDF document with metadata tags
+2. Uploads complex PDF with scanned tables and charts
    ↓
-3. System processes document:
-   • Extracts text
-   • Splits into searchable chunks
-   • Makes available to bot
+3. System processes document with DeepSeek-OCR:
+   • Extracts text with 97% accuracy
+   • Processes tables and charts structurally
+   • Identifies formulas and diagrams
+   • Splits into enhanced searchable chunks
    ↓
-4. Document indexed and ready for queries in 2 minutes
+4. Document indexed with structured content in 2 minutes
+   ↓
+5. Bot can now answer questions about specific table data and chart information
 ```
+
+---
+
+## 🏗️ Enhanced System Architecture
+
+### Updated Working Directory Structure
+
+```bash
+project_clover/
+├─ backend/
+│  ├─ admin-api/
+│  ├─ agent-orchestrator/
+│  ├─ ingestion-service/
+│  └─ ocr-service/                 # 🆕 Modal OCR FastAPI + DeepSeek integration
+│     ├─ app/
+│     │  ├─ __init__.py
+│     │  ├─ main.py                # FastAPI endpoints (/ocr, /result, /healthz)
+│     │  ├─ modal_app.py           # Modal entrypoint & GPU function definitions
+│     │  ├─ inference.py           # DeepSeek-OCR model load + inference logic
+│     │  ├─ schemas.py             # Pydantic schemas
+│     │  └─ utils.py               # PDF/image preprocessing
+│     ├─ requirements.txt
+│     ├─ Dockerfile
+│     └─ README.md
+│
+├─ infrastructure/
+│  ├─ kubernetes/
+│  ├─ modal/                       # 🆕 Modal deployment configs
+│  │  ├─ modal_config.json         # GPU type, env vars, cache refs
+│  │  ├─ deploy_modal_ocr.py       # Deployment helper script
+│  │  └─ volumes/                  # Optional: cached weights
+│  └─ docker-compose.yml
+│
+├─ docs/
+│  ├─ ocr_service_arch.md          # 🆕 Architecture & integration doc
+│  └─ ...
+└─ ...
+```
+
+This introduces a **new modular OCR microservice** without disturbing other backend systems, ensuring clear separation of concerns and easier scalability.
 
 ---
 
@@ -150,13 +197,13 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 
 | Day | Focus | Deliverable |
 |-----|-------|-------------|
-| **Day 1** | Infrastructure Setup | Cloud servers, databases ready |
+| **Day 1** | Infrastructure Setup | Cloud servers, databases, Modal.com setup ready |
 | **Day 2** | Database & Lark App | Data structure ready, Lark app configured |
 | **Day 3** | Webhook & Auth | Bot can receive and respond to messages |
-| **Day 4** | Document Processing | System can upload and process documents |
-| **Day 5** | Basic Q&A | Bot can answer questions from docs ✅ |
+| **Day 4** | OCR Service Development | DeepSeek-OCR service on Modal, basic endpoints |
+| **Day 5** | Enhanced Document Processing | OCR integration with ingestion pipeline ✅ |
 
-**Week 1 Milestone:** Bot responds to questions with documentation
+**Week 1 Milestone:** Bot responds to questions with enhanced OCR-processed documentation
 
 ---
 
@@ -168,10 +215,10 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 | **Day 6** | Lark Base Link | Bot can fetch issues from Lark Base |
 | **Day 7** | GitHub Search | Bot can search code repositories |
 | **Day 8** | Test Automation | Bot can generate and run tests |
-| **Day 9** | Admin Console Start | Web interface for admins |
-| **Day 10** | Admin Features | Document upload, key management working ✅ |
+| **Day 9** | OCR Optimization | Performance tuning, fallback handling |
+| **Day 10** | Admin Console + OCR Monitoring | Document upload, OCR job tracking, key management ✅ |
 
-**Week 2 Milestone:** All integrations functional, admin can manage system
+**Week 2 Milestone:** All integrations functional, OCR service optimized, admin can manage system
 
 ---
 
@@ -199,6 +246,8 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 | **Time Saved** | 30% faster issue resolution | Compare TTR before/after |
 | **User Satisfaction** | 4.0/5.0 rating | Monthly survey via bot |
 | **System Uptime** | 99.5% availability | Monitoring dashboards |
+| **OCR Accuracy** | 97% document processing accuracy | OCR confidence scores and validation |
+| **Enhanced RAG Performance** | 15% improvement in answer relevance | A/B testing with structured OCR data |
 
 ---
 
@@ -215,7 +264,8 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 - Cloud servers: ~$500/month
 - Database hosting: ~$200/month
 - LLM API costs: ~$300/month
-- **Total:** ~$1,000/month
+- Modal.com OCR service: ~$250/month (A10G GPU instances)
+- **Total:** ~$1,250/month
 
 ### **Tools & Licenses**
 - Lark Enterprise (already have)
@@ -229,9 +279,10 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 ### **Go/No-Go Criteria (End of Week 2)**
 
 ✅ **Must Have:**
-- Bot can answer questions with documentation
-- Admin can upload new documents
-- All integrations working (Lark Base, GitHub, Tests)
+- Bot can answer questions with enhanced OCR-processed documentation
+- Admin can upload new documents with OCR processing
+- OCR service operational with 95%+ accuracy on test documents
+- All integrations working (Lark Base, GitHub, Tests, OCR)
 
 ⚠️ **Nice to Have:**
 - Performance optimization
@@ -253,9 +304,12 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | **Lark API limits** | High | Implement caching, backoff logic (Day 6) |
+| **Modal.com service availability** | High | Fallback to PaddleOCR, cached results (Day 4) |
+| **OCR accuracy below target** | Medium | Test with diverse document types, adjust models (Day 9) |
 | **Integration delays** | Medium | Buffer time allocated, fallback plans ready |
 | **User adoption low** | High | Pilot testing, gather feedback, quick iterations |
 | **Performance issues** | Medium | Load testing on Day 13, optimize before launch |
+| **GPU costs exceed budget** | Medium | Monitor usage, implement auto-scaling limits (Day 10) |
 
 ---
 
@@ -265,6 +319,7 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 - ✅ **Approve project** and timeline
 - ✅ **Assign team members** (5 people full-time)
 - ✅ **Procure OpenAI API key** ($300/month budget)
+- ✅ **Setup Modal.com account** for OCR service ($250/month budget)
 - ✅ **Confirm Lark app permissions** with IT
 
 ### **Week 2 (Mid-Project Check)**
@@ -296,10 +351,10 @@ Project Clover is an **AI-powered assistant** accessible through **Lark messagin
 
 Four leaves representing our four core capabilities:
 
-🍃 **Knowledge** - Centralized documentation  
-🍃 **Analysis** - Smart issue validation  
+🍃 **Knowledge** - Enhanced documentation processing with advanced OCR  
+🍃 **Analysis** - Smart issue validation with structured data understanding  
 🍃 **Creation** - Automated test generation  
-🍃 **Connection** - Seamless integration with tools
+🍃 **Connection** - Seamless integration with tools and cloud infrastructure
 
 Together, they bring growth and good fortune to our organization!
 
@@ -309,4 +364,4 @@ Together, they bring growth and good fortune to our organization!
 
 ---
 
-*This summary is extracted from the full technical requirements document (v2.0.0). For detailed specifications, please refer to: `[SRS]ProjectClover.md`*
+*This summary is extracted from the full technical requirements document (v2.1.0). For detailed specifications, please refer to: `[SRS]ProjectClover.md`*

@@ -1,4 +1,35 @@
 # Admin backend dependencies
-fastapi
-psycopg2
-sqlalchemy
+
+# FastAPI and Web Framework
+fastapi>=0.118.2
+uvicorn[standard]>=0.34.3
+python-multipart>=0.0.20
+
+# Database
+SQLAlchemy>=2.0.40
+psycopg2-binary>=2.9.11
+alembic>=1.16.4
+
+# Authentication & Security
+python-jose[cryptography]>=3.4.0
+passlib[bcrypt]>=1.7.4
+bcrypt>=3.2.2
+pydantic>=2.12.2
+pydantic[email]
+
+# Environment & Configuration
+python-dotenv>=1.1.0
+pydantic-settings>=2.10.0
+
+# HTTP Client for Service Health Checks
+httpx>=0.28.1
+aiohttp>=3.12.5
+
+# Utilities
+python-dateutil>=2.9.0
+pytz>=2025.1
+
+# Testing (Development)
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.1.0

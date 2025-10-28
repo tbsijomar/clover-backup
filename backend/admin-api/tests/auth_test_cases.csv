@@ -1,0 +1,260 @@
+Test Case ID,Test Scenario,Precondition,Test Steps,Test Data,Expected Result,Actual Result,Status,Remarks,Date and Time Tested
+CL-AUTHAPI-001,Successful login with valid credentials,"1. User exists in database with active status
+2. User has valid password hash","1. Send POST request to /api/v1/auth/login
+2. Include valid email and password in request body
+3. Set remember_me to false","Email: testuser@example.com
+Password: TestPass123
+remember_me: false","Response status: 200
+Response contains:
+- access_token (JWT)
+- refresh_token (JWT)
+- token_type: bearer
+- expires_in (integer)
+- user object with email, role, status",,FOR VALIDATION,Baseline test for authentication,
+CL-AUTHAPI-002,Successful login with remember_me flag,"1. User exists in database with active status
+2. User has valid password hash","1. Send POST request to /api/v1/auth/login
+2. Include valid email and password
+3. Set remember_me to true","Email: testuser@example.com
+Password: TestPass123
+remember_me: true","Response status: 200
+Response contains access_token and refresh_token
+Refresh token should have extended expiry (30 days)",,FOR VALIDATION,Tests extended session functionality,
+CL-AUTHAPI-003,Login fails with non-existent email,None (test with email not in database),"1. Send POST request to /api/v1/auth/login
+2. Use email that doesn't exist in database
+3. Include any password","Email: nonexistent@example.com
+Password: SomePassword123
+remember_me: false","Response status: 401
+Response contains error message: 'Incorrect email or password'",,FOR VALIDATION,Security test - should not reveal if email exists,
+CL-AUTHAPI-004,Login fails with incorrect password,"1. User exists in database
+2. User has active status","1. Send POST request to /api/v1/auth/login
+2. Use correct email but wrong password","Email: testuser@example.com
+Password: WrongPassword123
+remember_me: false","Response status: 401
+Response contains error message: 'Incorrect email or password'",,FOR VALIDATION,Tests password verification,
+CL-AUTHAPI-005,Login fails for inactive user,"1. User exists in database
+2. User status is 'inactive'
+3. User has valid password hash","1. Send POST request to /api/v1/auth/login
+2. Use credentials of inactive user","Email: inactive@example.com
+Password: InactivePass123
+remember_me: false","Response status: 403
+Response contains error message mentioning 'inactive'",,FOR VALIDATION,Tests user status validation,
+CL-AUTHAPI-006,Login fails for pending user,"1. User exists in database
+2. User status is 'pending'
+3. User has valid password hash","1. Send POST request to /api/v1/auth/login
+2. Use credentials of pending user","Email: pending@example.com
+Password: PendingPass123
+remember_me: false","Response status: 403
+Response contains error message mentioning 'pending'",,FOR VALIDATION,Tests pending user cannot login,
+CL-AUTHAPI-007,Login fails for Lark-only user (no password),"1. User exists in database
+2. User has lark_user_id
+3. User password_hash is NULL","1. Send POST request to /api/v1/auth/login
+2. Use email of Lark-only user
+3. Attempt login with any password","Email: larkuser@example.com
+Password: AnyPassword123
+remember_me: false","Response status: 401
+Response contains error message: 'Incorrect email or password'",,FOR VALIDATION,Tests that Lark-only users cannot use password authentication,
+CL-AUTHAPI-008,Login fails with invalid email format,None,"1. Send POST request to /api/v1/auth/login
+2. Use invalid email format (no @)","Email: not-an-email
+Password: Password123
+remember_me: false","Response status: 422
+Response contains validation error for email field",Test executed successfully. All assertions passed.,PASSED,Tests email format validation,2025-10-27 16:53:49
+CL-AUTHAPI-009,Login fails with password shorter than 6 characters,None,"1. Send POST request to /api/v1/auth/login
+2. Use password with less than 6 characters","Email: testuser@example.com
+Password: Short
+remember_me: false","Response status: 422
+Response contains validation error for password field",Test executed successfully. All assertions passed.,PASSED,Tests password length validation,2025-10-27 16:53:49
+CL-AUTHAPI-010,Login fails with missing email field,None,"1. Send POST request to /api/v1/auth/login
+2. Omit email field from request body","Password: Password123
+remember_me: false","Response status: 422
+Response contains validation error indicating missing email",Test executed successfully. All assertions passed.,PASSED,Tests required field validation,2025-10-27 16:53:50
+CL-AUTHAPI-011,Login fails with missing password field,None,"1. Send POST request to /api/v1/auth/login
+2. Omit password field from request body","Email: testuser@example.com
+remember_me: false","Response status: 422
+Response contains validation error indicating missing password",Test executed successfully. All assertions passed.,PASSED,Tests required field validation,2025-10-27 16:53:50
+CL-AUTHAPI-012,Successful login with admin role,"1. User exists with role='admin'
+2. User has active status
+3. User has valid password hash","1. Send POST request to /api/v1/auth/login
+2. Use admin user credentials","Email: admin@example.com
+Password: AdminPass123
+remember_me: false","Response status: 200
+Response user object has role: 'admin'
+Access token contains admin role",Test executed successfully. All assertions passed.,PASSED,Tests admin authentication,2025-10-27 17:46:55
+CL-AUTHAPI-013,Successfully refresh access token with valid refresh token,"1. User has valid refresh token
+2. User has active status
+3. Refresh token not expired","1. Send POST request to /api/v1/auth/refresh
+2. Include valid refresh token in request body",refresh_token: <valid JWT refresh token>,"Response status: 200
+Response contains:
+- new access_token (different from refresh token)
+- token_type: bearer
+- expires_in (integer)",,FOR VALIDATION,Tests token refresh mechanism,
+CL-AUTHAPI-014,Token refresh fails with expired refresh token,1. User has expired refresh token,"1. Send POST request to /api/v1/auth/refresh
+2. Include expired refresh token",refresh_token: <expired JWT refresh token>,"Response status: 401
+Response contains authentication error",,FOR VALIDATION,Tests token expiration validation,
+CL-AUTHAPI-015,Token refresh fails with invalid token format,None,"1. Send POST request to /api/v1/auth/refresh
+2. Include malformed token string",refresh_token: invalid.token.here,"Response status: 401
+Response contains authentication error",Test executed successfully. All assertions passed.,PASSED,Tests token format validation,2025-10-27 16:53:53
+CL-AUTHAPI-016,Token refresh fails when using access token instead of refresh token,1. User has valid access token,"1. Send POST request to /api/v1/auth/refresh
+2. Include access token instead of refresh token",refresh_token: <valid JWT access token>,"Response status: 401
+Response contains error: 'Invalid token type'",,FOR VALIDATION,Tests token type validation,
+CL-AUTHAPI-017,Token refresh fails with missing refresh_token field,None,"1. Send POST request to /api/v1/auth/refresh
+2. Omit refresh_token field from request body",(empty body),"Response status: 422
+Response contains validation error",Test executed successfully. All assertions passed.,PASSED,Tests required field validation,2025-10-27 16:53:54
+CL-AUTHAPI-018,Token refresh fails when user becomes inactive,"1. User has valid refresh token
+2. User status changed to inactive after token issuance","1. Change user status to inactive in database
+2. Send POST request to /api/v1/auth/refresh
+3. Include valid refresh token",refresh_token: <valid JWT refresh token>,"Response status: 403
+Response contains error mentioning 'inactive'",,FOR VALIDATION,Tests user status validation during refresh,
+CL-AUTHAPI-019,Token refresh fails when user is deleted,"1. User has valid refresh token
+2. User is deleted from database after token issuance","1. Delete user from database
+2. Send POST request to /api/v1/auth/refresh
+3. Include valid refresh token",refresh_token: <valid JWT refresh token>,"Response status: 401
+Response contains error: 'User not found'",,FOR VALIDATION,Tests user existence validation during refresh,
+CL-AUTHAPI-020,Successfully request password reset for existing user,"1. User exists in database
+2. User has valid email","1. Send POST request to /api/v1/auth/forgot-password
+2. Include user's email in request body",Email: testuser@example.com,"Response status: 200
+Response contains success message about password reset link
+Reset token stored in database for user",,FOR VALIDATION,Tests password reset initiation,
+CL-AUTHAPI-021,Password reset request with non-existent email (security: same response),None,"1. Send POST request to /api/v1/auth/forgot-password
+2. Use email that doesn't exist in database",Email: nonexistent@example.com,"Response status: 200
+Response contains same success message (don't reveal if email exists)",Test executed successfully. All assertions passed.,PASSED,Security test - prevents email enumeration,2025-10-27 16:53:57
+CL-AUTHAPI-022,Password reset fails with invalid email format,None,"1. Send POST request to /api/v1/auth/forgot-password
+2. Use invalid email format",Email: not-an-email,"Response status: 422
+Response contains email validation error",Test executed successfully. All assertions passed.,PASSED,Tests email format validation,2025-10-27 16:53:57
+CL-AUTHAPI-023,Password reset fails with missing email field,None,"1. Send POST request to /api/v1/auth/forgot-password
+2. Omit email field from request body",(empty body),"Response status: 422
+Response contains validation error",Test executed successfully. All assertions passed.,PASSED,Tests required field validation,2025-10-27 16:53:58
+CL-AUTHAPI-024,Password reset request stores token in database,1. User exists in database,"1. Send POST request to /api/v1/auth/forgot-password
+2. Include user's email
+3. Query database for user's reset_token",Email: testuser@example.com,"Response status: 200
+User's reset_token field in database is not NULL
+Token string has length > 0",,FOR VALIDATION,Verifies token persistence,
+CL-AUTHAPI-025,Successfully reset password with valid token,"1. User has valid reset token stored in database
+2. Reset token not expired","1. Send POST request to /api/v1/auth/reset-password
+2. Include valid reset token and new password
+3. Attempt login with new password","token: <valid reset token>
+new_password: NewPassword123","Response status: 200
+Response contains success message
+reset_token field cleared from database
+Can login with new password",,FOR VALIDATION,Tests complete password reset flow,
+CL-AUTHAPI-026,Password reset fails with invalid token,None,"1. Send POST request to /api/v1/auth/reset-password
+2. Use invalid/malformed token","token: invalid.token.here
+new_password: NewPassword123","Response status: 400
+Response contains error: 'Invalid or expired'",Test executed successfully. All assertions passed.,PASSED,Tests token validation,2025-10-27 16:53:59
+CL-AUTHAPI-027,Password reset fails with expired token,1. Reset token was created more than 30 minutes ago,"1. Send POST request to /api/v1/auth/reset-password
+2. Use expired reset token","token: <expired reset token>
+new_password: NewPassword123","Response status: 400
+Response contains error about expired token",,FOR VALIDATION,Tests token expiration (30 min default),
+CL-AUTHAPI-028,Password reset fails with weak password (no uppercase),1. User has valid reset token,"1. Send POST request to /api/v1/auth/reset-password
+2. Use password with no uppercase letters","token: <valid reset token>
+new_password: password123","Response status: 422
+Response contains validation error about uppercase requirement",,FOR VALIDATION,Tests password strength validation,
+CL-AUTHAPI-029,Password reset fails with weak password (no lowercase),1. User has valid reset token,"1. Send POST request to /api/v1/auth/reset-password
+2. Use password with no lowercase letters","token: <valid reset token>
+new_password: PASSWORD123","Response status: 422
+Response contains validation error about lowercase requirement",,FOR VALIDATION,Tests password strength validation,
+CL-AUTHAPI-030,Password reset fails with weak password (no digit),1. User has valid reset token,"1. Send POST request to /api/v1/auth/reset-password
+2. Use password with no digits","token: <valid reset token>
+new_password: PasswordOnly","Response status: 422
+Response contains validation error about digit requirement",,FOR VALIDATION,Tests password strength validation,
+CL-AUTHAPI-031,Password reset fails with password shorter than 8 characters,1. User has valid reset token,"1. Send POST request to /api/v1/auth/reset-password
+2. Use password shorter than 8 characters","token: <valid reset token>
+new_password: Pass12","Response status: 422
+Response contains validation error about minimum length",,FOR VALIDATION,Tests password length validation,
+CL-AUTHAPI-032,Password reset fails when token doesn't match stored token,"1. User has reset token stored in database
+2. Different valid token provided","1. Store one reset token for user
+2. Send POST request with different valid token","token: <different valid token>
+new_password: NewPassword123","Response status: 400
+Response contains error: 'Invalid reset token'",,FOR VALIDATION,Tests token matching validation,
+CL-AUTHAPI-033,Successfully change password for authenticated user,"1. User is authenticated (has valid access token)
+2. User knows current password","1. Send POST request to /api/v1/auth/change-password
+2. Include Authorization header with access token
+3. Provide current and new passwords
+4. Attempt login with new password","current_password: TestPass123
+new_password: NewPassword123
+Authorization: Bearer <access_token>","Response status: 200
+Response contains success message
+Can login with new password",,FOR VALIDATION,Tests password change for authenticated users,
+CL-AUTHAPI-034,Password change fails with incorrect current password,1. User is authenticated,"1. Send POST request to /api/v1/auth/change-password
+2. Include valid access token
+3. Provide wrong current password","current_password: WrongPassword123
+new_password: NewPassword123
+Authorization: Bearer <access_token>","Response status: 401
+Response contains error: 'Incorrect current password'",,FOR VALIDATION,Tests current password verification,
+CL-AUTHAPI-035,Password change fails without authentication token,None,"1. Send POST request to /api/v1/auth/change-password
+2. Omit Authorization header","current_password: CurrentPass123
+new_password: NewPassword123","Response status: 401
+Response contains authentication error","AssertionError: assert 403 == 401
+ +  where 403 = <Response [403 Forbidden]>.status_code",FAILED,Tests authentication requirement,2025-10-27 16:54:07
+CL-AUTHAPI-036,Password change fails with weak new password,1. User is authenticated,"1. Send POST request to /api/v1/auth/change-password
+2. Include valid access token
+3. Use weak new password","current_password: TestPass123
+new_password: weak
+Authorization: Bearer <access_token>","Response status: 422
+Response contains password validation error",,FOR VALIDATION,Tests new password strength validation,
+CL-AUTHAPI-037,Password change fails with expired access token,1. User has expired access token,"1. Send POST request to /api/v1/auth/change-password
+2. Use expired access token","current_password: TestPass123
+new_password: NewPassword123
+Authorization: Bearer <expired_token>","Response status: 401
+Response contains authentication error",,FOR VALIDATION,Tests token expiration validation,
+CL-AUTHAPI-038,Successfully retrieve current user information,1. User is authenticated with valid access token,"1. Send GET request to /api/v1/auth/me
+2. Include Authorization header with valid access token",Authorization: Bearer <access_token>,"Response status: 200
+Response contains user object with:
+- email
+- full_name
+- role
+- status
+- timestamps",,FOR VALIDATION,Tests user information retrieval,
+CL-AUTHAPI-039,Get current user fails without authentication token,None,"1. Send GET request to /api/v1/auth/me
+2. Omit Authorization header",(no auth header),"Response status: 401
+Response contains authentication error","AssertionError: assert 403 == 401
+ +  where 403 = <Response [403 Forbidden]>.status_code",FAILED,Tests authentication requirement,2025-10-27 16:54:10
+CL-AUTHAPI-040,Get current user fails with invalid token,None,"1. Send GET request to /api/v1/auth/me
+2. Use malformed token",Authorization: Bearer invalid.token.here,"Response status: 401
+Response contains authentication error",Test executed successfully. All assertions passed.,PASSED,Tests token validation,2025-10-27 16:54:10
+CL-AUTHAPI-041,Get current user fails with expired token,1. User has expired access token,"1. Send GET request to /api/v1/auth/me
+2. Use expired access token",Authorization: Bearer <expired_token>,"Response status: 401
+Response contains authentication error",,FOR VALIDATION,Tests token expiration,
+CL-AUTHAPI-042,Successfully retrieve admin user information,1. Admin user is authenticated,"1. Send GET request to /api/v1/auth/me
+2. Include admin user's access token",Authorization: Bearer <admin_access_token>,"Response status: 200
+Response contains user object with role: 'admin'",,FOR VALIDATION,Tests admin user info retrieval,
+CL-AUTHAPI-043,Successfully logout authenticated user,1. User is authenticated,"1. Send POST request to /api/v1/auth/logout
+2. Include Authorization header with valid access token",Authorization: Bearer <access_token>,"Response status: 200
+Response contains success message: 'Logged out successfully'",,FOR VALIDATION,Tests logout functionality,
+CL-AUTHAPI-044,Logout fails without authentication token,None,"1. Send POST request to /api/v1/auth/logout
+2. Omit Authorization header",(no auth header),"Response status: 401
+Response contains authentication error","AssertionError: assert 403 == 401
+ +  where 403 = <Response [403 Forbidden]>.status_code",FAILED,Tests authentication requirement,2025-10-27 16:54:15
+CL-AUTHAPI-045,Logout fails with invalid token,None,"1. Send POST request to /api/v1/auth/logout
+2. Use malformed token",Authorization: Bearer invalid.token.here,"Response status: 401
+Response contains authentication error",Test executed successfully. All assertions passed.,PASSED,Tests token validation,2025-10-27 16:54:15
+CL-AUTHAPI-046,Logout fails with expired token,1. User has expired access token,"1. Send POST request to /api/v1/auth/logout
+2. Use expired access token",Authorization: Bearer <expired_token>,"Response status: 401
+Response contains authentication error",,FOR VALIDATION,Tests token expiration,
+CL-AUTHAPI-047,Successfully logout admin user,1. Admin user is authenticated,"1. Send POST request to /api/v1/auth/logout
+2. Include admin user's access token",Authorization: Bearer <admin_access_token>,"Response status: 200
+Response contains success message",,FOR VALIDATION,Tests admin logout,
+CL-AUTHAPI-048,Complete login-logout flow integration,1. User exists with active status,"1. Login with valid credentials
+2. Use access token to access /auth/me
+3. Logout with access token","Email: testuser@example.com
+Password: TestPass123","All steps succeed:
+- Login returns 200 with tokens
+- /auth/me returns 200 with user info
+- Logout returns 200 with success message",,FOR VALIDATION,Integration test for complete auth flow,
+CL-AUTHAPI-049,Complete password reset flow integration,1. User exists in database,"1. Request password reset (forgot-password)
+2. Get reset token from database
+3. Reset password with token
+4. Login with new password","Email: testuser@example.com
+New Password: ResetPassword123","All steps succeed:
+- Forgot password returns 200
+- Reset token created in DB
+- Reset password returns 200
+- Login with new password returns 200",,FOR VALIDATION,Integration test for password reset,
+CL-AUTHAPI-050,Complete token refresh flow integration,1. User exists with active status,"1. Login to get tokens
+2. Use access token for /auth/me
+3. Refresh token to get new access token
+4. Use new access token for /auth/me","Email: testuser@example.com
+Password: TestPass123","All steps succeed:
+- Login returns tokens
+- First /auth/me succeeds
+- Refresh returns new access token
+- Second /auth/me succeeds with new token",,FOR VALIDATION,Integration test for token refresh flow,
