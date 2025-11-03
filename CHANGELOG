@@ -8,6 +8,104 @@ Each entry corresponds to a commit or push event across the project.
 
 ---
 
+## [2.2.0] - 2025-11-03
+
+**Author:** Jomar Talambayan
+
+### ✨ New Features - Ingestion Service (POC)
+- **Complete Document Ingestion Pipeline**: Built end-to-end ingestion service with multi-file upload support (.pdf, .docx, .pptx, .md)
+- **Intelligent Parsing**: PyMuPDF for PDF, python-docx for Word, python-pptx for PowerPoint, direct read for Markdown
+- **Token-Based Chunking**: LangChain RecursiveCharacterTextSplitter with 500 tokens, 50 overlap, respecting document structure
+- **AI-Powered Metadata Extraction**: GPT-4o-mini extracts structured metadata (system, module, version, topics, chunk_type) with explicit schema
+- **High-Quality Embeddings**: OpenAI text-embedding-3-large (3072 dimensions) for semantic search
+- **ChromaDB Integration**: Batch upsert operations with full metadata and job tracking
+- **Async Processing**: Celery task queue with Redis for background processing
+- **Job Tracking**: Job registry with status monitoring and rollback capabilities
+
+### 🔍 New Features - Query Service (Hybrid Search)
+- **BM25 Keyword Search**: Lexical search for exact term matching with pre-computed indices
+- **Semantic Vector Search**: ChromaDB-powered similarity search with OpenAI embeddings
+- **Reciprocal Rank Fusion (RRF)**: Intelligent merging of keyword and semantic results for optimal relevance
+- **Jina AI Reranking**: Context-aware relevance scoring for final result optimization
+- **Query Expansion**: Automatic expansion with synonyms and related terms for better recall
+- **Metadata Filtering**: Targeted search by system, module, version, and document type
+- **Caching & Performance**: Redis caching for repeated queries, parallel execution of search methods
+- **API Endpoints**: Complete REST API with query, collection stats, and health monitoring
+
+### 🏗️ Architecture & Services
+- **FastAPI REST API**: Complete API with health checks, file upload, ingestion management, and collection statistics
+- **Ingestion Service Components**:
+  - Parser factory with extensible document parsers
+  - Chunking service with token-aware splitting
+  - Metadata extractor with retry logic and fallbacks
+  - Embedding service with batch processing
+  - ChromaDB service with connection management and upsert operations
+- **Query Service Components**:
+  - BM25 search service with in-memory index caching
+  - ChromaDB service for semantic vector similarity search
+  - RRF (Reciprocal Rank Fusion) service for result merging
+  - Jina AI reranker service for relevance optimization
+  - Query expansion service with synonym generation
+  - Cache service with Redis for query result caching
+- **Background Tasks**: Celery tasks for document processing pipeline (parse → chunk → extract → embed → store)
+
+### 🔧 Configuration & Deployment
+- Environment configuration with `.env.example` template
+- Docker support with optimized Dockerfile and health checks
+- PowerShell (`start.ps1`) and Python (`start.py`) startup scripts
+- Configurable chunk size, overlap, batch size, and file size limits
+
+### 📚 Documentation
+- Comprehensive README with installation, API usage, and troubleshooting
+- Implementation summary with architecture diagrams and performance characteristics
+- Architecture document detailing hybrid search design and data flow
+- Quick reference guide for common operations
+- Enhanced features guide explaining BM25, RRF, and reranking
+- Getting started guide for quick setup
+- Integration test suite (`test_ingestion.py`)
+- Updated root README with detailed ingestion and query service sections
+
+### 🧪 Testing & Quality
+- Integration test suite covering all API endpoints
+- Retry logic with exponential backoff for external API calls
+- Error handling and graceful degradation
+- Health check endpoints for service monitoring
+
+### 📦 Dependencies
+- Updated requirements.txt with all necessary packages:
+  - FastAPI, Uvicorn for web service
+  - Celery, Redis for async tasks
+  - LangChain, tiktoken for chunking
+  - OpenAI for embeddings and metadata extraction
+  - PyMuPDF, python-docx, python-pptx for document parsing
+  - ChromaDB for vector storage
+  - rank-bm25 for keyword search
+  - httpx for Jina AI API calls
+  - SQLAlchemy for job tracking
+
+### 🎯 Features for Admin Console Integration
+- Multi-file upload endpoint ready for UI integration
+- Job status tracking for progress display
+- Collection statistics for monitoring
+- Rollback capability for failed ingestions
+- User role support for access control
+- Query API ready for search interface integration
+- Real-time query performance metrics
+
+### 🎨 Frontend Updates
+- Updated admin console to version 2.2.0
+- Enhanced Knowledge Base page UI for better document management
+- Added query testing page for hybrid search validation
+- Improved document upload interface with progress tracking
+
+### 📦 Version Increments
+- Backend services (admin-api, ingestion-query-service): 2.1.0 → 2.2.0
+- Frontend (admin-console): 2.1.0 → 2.2.0
+- OpenAPI/Swagger documentation versions updated across all services
+- Root README document version updated to 2.2.0
+
+---
+
 ## [2.1.0] - 2025-10-28
 
 **Author:** Jomar Talambayan

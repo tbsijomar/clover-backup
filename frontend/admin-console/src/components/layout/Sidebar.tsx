@@ -3,7 +3,7 @@
  * Contains navigation links to different sections
  */
 
-import { LayoutDashboard, Users, Activity } from "lucide-react";
+import { LayoutDashboard, Users, Activity, Database, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { CloverLogo } from "@/components/branding/CloverLogo";
@@ -27,6 +27,18 @@ const navItems: NavItem[] = [
     href: "/services",
     icon: Activity,
     description: "Service health monitoring",
+  },
+  {
+    title: "Knowledge Base",
+    href: "/knowledge-base",
+    icon: Database,
+    description: "Document management",
+  },
+  {
+    title: "Query Test",
+    href: "/query-test",
+    icon: Search,
+    description: "Test hybrid search",
   },
   {
     title: "Users",

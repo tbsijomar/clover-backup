@@ -1,0 +1,21 @@
+metadata_extractor_agent_prompt: |
+  Extract metadata from this document chunk. Return JSON only.
+
+  Content Chunk: 
+  {$chunk}
+
+  Required fields:
+  - system: Which system? (PeopleNaveeX, SAP B1, Custom, or Unknown)
+  - module: Which module? (Payroll, Timekeeping, Employee, Accounts Receivable, HR, or Unknown)
+  - version: Software version mentioned (e.g., "17.8.6.47" or "Unknown")
+  - topics: List 3-5 key topics (e.g., ["GL mapping", "payroll"])
+  - chunk_type: Is this "text", "table", "code block", or "formula"?
+
+  Return ONLY valid JSON in this exact format:
+  {{
+    "system": "...",
+    "module": "...",
+    "version": "...",
+    "topics": [...],
+    "chunk_type": "..."
+  }}

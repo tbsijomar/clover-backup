@@ -187,12 +187,12 @@ class ServiceHealth(BaseModel):
     """Individual service health schema"""
     name: str
     status: ServiceStatusEnum
-    last_heartbeat: Optional[datetime]
-    latency_p50_ms: Optional[float]
-    latency_p95_ms: Optional[float]
-    latency_p99_ms: Optional[float]
-    error_rate: Optional[float]
-    message: Optional[str]
+    last_heartbeat: Optional[datetime] = None
+    latency_p50_ms: Optional[float] = None
+    latency_p95_ms: Optional[float] = None
+    latency_p99_ms: Optional[float] = None
+    error_rate: Optional[float] = None
+    message: Optional[str] = None
 
 
 class SystemOverview(BaseModel):

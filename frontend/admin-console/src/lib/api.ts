@@ -456,6 +456,42 @@ export const dashboardApi = {
   },
 
   /**
+   * Check individual service health - Redis
+   */
+  async checkRedisHealth(): Promise<ServiceHealth> {
+    return request<ServiceHealth>("/v1/dashboard/services/redis", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Check individual service health - PostgreSQL
+   */
+  async checkPostgreSQLHealth(): Promise<ServiceHealth> {
+    return request<ServiceHealth>("/v1/dashboard/services/postgresql", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Check individual service health - ChromaDB
+   */
+  async checkChromaDBHealth(): Promise<ServiceHealth> {
+    return request<ServiceHealth>("/v1/dashboard/services/chromadb", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Check individual service health - Ingestion Service
+   */
+  async checkIngestionServiceHealth(): Promise<ServiceHealth> {
+    return request<ServiceHealth>("/v1/dashboard/services/ingestion", {
+      method: "GET",
+    });
+  },
+
+  /**
    * Get user metrics
    */
   async getUserMetrics(): Promise<unknown> {
@@ -482,3 +518,278 @@ export const dashboardApi = {
     });
   },
 };
+
+// ==================== Knowledge Base API ====================
+
+const INGESTION_BASE_URL = import.meta.env.VITE_INGESTION_API_URL || "http://127.0.0.1:7020";
+const INGESTION_PREFIX = "/api/v1";
+
+/**
+ * Make request to ingestion service
+ */
+async function ingestionRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const url = `${INGESTION_BASE_URL}${INGESTION_PREFIX}${endpoint}`;
+  const accessToken = getAccessToken();
+
+  const headers = normalizeHeaders(options.headers);
+  const body = options.body;
+  const hasBody = body !== undefined && body !== null;
+  const isFormData = hasBody && typeof FormData !== "undefined" && body instanceof FormData;
+
+  if (hasBody && !isFormData) {
+    const hasContentType = Object.keys(headers).some(
+      (key) => key.toLowerCase() === "content-type"
+    );
+
+    if (!hasContentType) {
+      headers["Content-Type"] = "application/json";
+    }
+  }
+
+  if (accessToken) {
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === "authorization") {
+        delete headers[key];
+      }
+    }
+
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error: APIError = await response.json().catch(() => ({
+      detail: `HTTP ${response.status}: ${response.statusText}`,
+      timestamp: new Date().toISOString(),
+    }));
+    throw new ApiError(response.status, error);
+  }
+
+  return response.json();
+}
+
+export const knowledgeBaseApi = {
+  /**
+   * Upload files for ingestion
+   */
+  async uploadFiles(
+    files: File[],
+    collectionName?: string
+  ): Promise<import("./types").UploadFileResponse[]> {
+    const formData = new FormData();
+    
+    files.forEach((file) => {
+      formData.append("files", file);
+    });
+
+    if (collectionName) {
+      formData.append("collection_name", collectionName);
+    }
+
+    return ingestionRequest<import("./types").UploadFileResponse[]>("/upload", {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  /**
+   * Start ingestion job
+   */
+  async startIngestion(
+    request: import("./types").IngestionJobRequest
+  ): Promise<import("./types").IngestionJobResponse> {
+    return ingestionRequest<import("./types").IngestionJobResponse>("/ingest", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  },
+
+  /**
+   * Get all jobs
+   */
+  async getAllJobs(): Promise<import("./types").IngestionJobStatus[]> {
+    return ingestionRequest<import("./types").IngestionJobStatus[]>("/jobs", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Get job status
+   */
+  async getJobStatus(
+    jobId: string
+  ): Promise<import("./types").IngestionJobStatus> {
+    return ingestionRequest<import("./types").IngestionJobStatus>(`/jobs/${jobId}`, {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Delete/rollback a job
+   */
+  async rollbackJob(jobId: string): Promise<import("./types").MessageResponse> {
+    return ingestionRequest<import("./types").MessageResponse>(`/jobs/${jobId}`, {
+      method: "DELETE",
+    });
+  },
+
+  /**
+   * Get collection statistics
+   */
+  async getCollectionStats(
+    collectionName: string
+  ): Promise<import("./types").CollectionStats> {
+    return ingestionRequest<import("./types").CollectionStats>(
+      `/collections/${collectionName}/stats`,
+      {
+        method: "GET",
+      }
+    );
+  },
+
+  /**
+   * Health check for ingestion service
+   */
+  async healthCheck(): Promise<{
+    service: string;
+    status: string;
+    version: string;
+    chromadb_connected: boolean;
+    openai_configured: boolean;
+  }> {
+    return ingestionRequest<{
+      service: string;
+      status: string;
+      version: string;
+      chromadb_connected: boolean;
+      openai_configured: boolean;
+    }>("/health", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Retry a failed ingestion job
+   */
+  async retryJob(jobId: string): Promise<{
+    message: string;
+    job_id: string;
+    status: string;
+  }> {
+    return ingestionRequest<{
+      message: string;
+      job_id: string;
+      status: string;
+    }>(`/jobs/${jobId}/retry`, {
+      method: "POST",
+    });
+  },
+
+  /**
+   * Query documents using hybrid search pipeline
+   */
+  async query(request: {
+    query: string;
+    collection_name?: string;
+    top_k?: number;
+    filters?: Record<string, unknown>;
+    user_role?: string;
+  }): Promise<{
+    query: string;
+    expanded_queries: string[];
+    results: Array<{
+      id: string;
+      text: string;
+      metadata: Record<string, unknown>;
+      score: number;
+      source: string;
+    }>;
+    total_results: number;
+    processing_time_ms: number;
+    cache_hit: boolean;
+    search_strategy: string;
+  }> {
+    return ingestionRequest<{
+      query: string;
+      expanded_queries: string[];
+      results: Array<{
+        id: string;
+        text: string;
+        metadata: Record<string, unknown>;
+        score: number;
+        source: string;
+      }>;
+      total_results: number;
+      processing_time_ms: number;
+      cache_hit: boolean;
+      search_strategy: string;
+    }>("/query", {
+      method: "POST",
+      body: JSON.stringify({
+        query: request.query,
+        collection_name: request.collection_name || "clover_docs",
+        top_k: request.top_k || 10,
+        filters: request.filters,
+        user_role: request.user_role,
+      }),
+    });
+  },
+
+  /**
+   * Simple query (dense search only, no expansion/BM25/reranking)
+   */
+  async simpleQuery(request: {
+    query: string;
+    collection_name?: string;
+    top_k?: number;
+    filters?: Record<string, unknown>;
+    user_role?: string;
+  }): Promise<{
+    query: string;
+    expanded_queries: string[];
+    results: Array<{
+      id: string;
+      text: string;
+      metadata: Record<string, unknown>;
+      score: number;
+      source: string;
+    }>;
+    total_results: number;
+    processing_time_ms: number;
+    cache_hit: boolean;
+    search_strategy: string;
+  }> {
+    return ingestionRequest<{
+      query: string;
+      expanded_queries: string[];
+      results: Array<{
+        id: string;
+        text: string;
+        metadata: Record<string, unknown>;
+        score: number;
+        source: string;
+      }>;
+      total_results: number;
+      processing_time_ms: number;
+      cache_hit: boolean;
+      search_strategy: string;
+    }>("/query/simple", {
+      method: "POST",
+      body: JSON.stringify({
+        query: request.query,
+        collection_name: request.collection_name || "clover_docs",
+        top_k: request.top_k || 10,
+        filters: request.filters,
+        user_role: request.user_role,
+      }),
+    });
+  },
+};
+

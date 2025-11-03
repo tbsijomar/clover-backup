@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Project Clover - Admin API"
     APP_AUTHOR: str = "Jomar Talambayan | R&D Department"
-    APP_VERSION: str = "2.1.0"
+    APP_VERSION: str = "2.2.0"
     ENV: str = "development"
     DEBUG: bool = True
     API_PREFIX: str = "/api/v1"
@@ -33,6 +33,11 @@ class Settings(BaseSettings):
         encoded_password = quote_plus(self.DATABASE_PASSWORD)
         
         return f"postgresql://{self.DATABASE_USER}:{encoded_password}@{self.DATABASE_HOST}:{self.DATABASE_PORT}/{self.DATABASE_NAME}"
+    
+    # Redis Configuration
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "192.168.2.70")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", 7030))
+    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD", None)
     
     # Database Pool Settings
     DB_POOL_SIZE: int = 10
@@ -75,7 +80,7 @@ class Settings(BaseSettings):
     
     # External Services for Health Checks
     AGENT_ORCHESTRATOR_URL: str = "http://localhost:8000"
-    INGESTION_SERVICE_URL: str = "http://localhost:8001"
+    INGESTION_SERVICE_URL: str = "http://localhost:7020"
     CHROMADB_URL: str = "http://192.168.2.70:7000"
     GITHUB_MCP_URL: Optional[str] = None  # MCP runs via agent orchestrator
     OCR_SERVICE_URL: Optional[str] = None  # Modal.com endpoint

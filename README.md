@@ -5,8 +5,8 @@
 ---
 
 ## Document Metadata
-- **Document Version:** 2.1.0
-- **Last Updated Date:** October 28, 2025
+- **Document Version:** 2.2.0
+- **Last Updated Date:** November 3, 2025
 - **Project Status:** Draft
 - **Implementing Department:** Research & Development
 
@@ -18,7 +18,18 @@
 
 **Key Features:**
 - 💬 **Lark Bot Interface** - Primary interaction through natural conversation in Lark
-- 📚 **Knowledge Base RAG** - Document ingestion (PDF/DOCX/PPTX) with ChromaDB vector search
+- 📚 **Knowledge Base RAG** - Document ingestion (PDF/DOCX/PPTX/MD) with ChromaDB vector search
+  - Multi-format parsing with intelligent text extraction
+  - Token-based chunking (500 tokens, 50 overlap) respecting document structure
+  - AI-powered metadata extraction via GPT-4o-mini with explicit schema
+  - High-quality embeddings using OpenAI text-embedding-3-large (3072 dimensions)
+  - Async Celery processing with job tracking and rollback capabilities
+- 🔍 **Hybrid Query System** - Advanced search combining multiple retrieval methods
+  - BM25 keyword search for exact term matching
+  - Semantic similarity search via ChromaDB vector database
+  - Reciprocal Rank Fusion (RRF) for result merging
+  - Jina AI reranking for relevance optimization
+  - Query expansion with synonyms and related terms
 - 🔗 **Lark Base Integration** - Issue tracking with slash commands (`/issue ISSUE-1234`) and interactive cards
 - 🔍 **GitHub MCP Integration** - Real-time repository search and code navigation without embedding
 - 🧪 **Automated Test Generation** - Playwright test scripts generated and executed via chat
@@ -54,8 +65,15 @@
 - FastAPI
 - Celery (task queue)
 - Redis (Celery broker)
-- pypdf, python-docx, python-pptx (document parsing)
+- PyMuPDF (PDF parsing)
+- python-docx (Word document parsing)
+- python-pptx (PowerPoint parsing)
 - chromadb (vector database client)
+- langchain (text splitting and chunking)
+- openai (embeddings and metadata extraction)
+- tiktoken (token counting)
+- rank_bm25 (BM25 search)
+- jina (AI reranking)
 
 **Admin API:**
 - Python 3.11+
@@ -192,23 +210,44 @@
 - Metadata filtering by system/module/version
 - Embedding generation via OpenAI
 
-**4. Lark Base Integration**
+**4. Ingestion & Query Service**
+- **Document Ingestion Pipeline:**
+  - Multi-format parsing (PDF via PyMuPDF, DOCX via python-docx, PPTX via python-pptx, Markdown)
+  - Token-based chunking with LangChain RecursiveCharacterTextSplitter (500 tokens, 50 overlap)
+  - AI-powered metadata extraction using GPT-4o-mini with explicit schema (system, module, version, topics, chunk_type)
+  - OpenAI text-embedding-3-large for high-quality vector embeddings (3072 dimensions)
+  - Async Celery task queue with Redis for background processing
+  - Batch upsert operations to ChromaDB with job tracking and rollback
+- **Query Service (Hybrid Search):**
+  - BM25 keyword search for exact term matching and lexical relevance
+  - Semantic similarity search via ChromaDB vector database
+  - Reciprocal Rank Fusion (RRF) for intelligent merging of keyword and semantic results
+  - Jina AI reranking for context-aware relevance scoring
+  - Query expansion with synonyms and related terms
+  - Metadata filtering for targeted search (system, module, version)
+- **API Endpoints:**
+  - Multi-file upload with format validation
+  - Job status tracking and progress monitoring
+  - Collection statistics and health checks
+  - Document rollback for failed ingestions
+
+**5. Lark Base Integration**
 - Issue metadata storage
 - Document ingestion audit logs
 - Bidirectional sync with agent data
 
-**5. GitHub MCP (Model Context Protocol)**
+**6. GitHub MCP (Model Context Protocol)**
 - Real-time repository search
 - File retrieval and code navigation
 - No embedding required (on-demand queries)
 
-**6. Playwright Test Agent**
+**7. Playwright Test Agent**
 - Test script generation from natural language
 - Automated execution via MCP
 - Result capture (logs, screenshots, videos)
 - Artifact delivery in Lark
 
-**7. Admin Web Console**
+**8. Admin Web Console**
 - React + Vite + Tailwind frontend
 - Email/password authentication (separate from Lark)
 - Knowledge base management
@@ -216,7 +255,7 @@
 - Service health monitoring
 - User management with audit logs
 
-**8. Admin API**
+**9. Admin API**
 - FastAPI backend for admin console operations
 - JWT-based authentication with access and refresh tokens
 - Service health aggregation across orchestrator, ingestion, ChromaDB, MCP
@@ -251,14 +290,31 @@
 **Admin Flow:**
 ```
 1. Admin logs into web console
-2. Admin uploads PDF document
-3. Ingestion Service processes document:
-   - Extracts text
-   - Splits into chunks
-   - Generates embeddings
-   - Stores in ChromaDB
-4. Metadata synced to Lark Base
-5. Document immediately searchable by bot
+2. Admin uploads multiple documents (PDF/DOCX/PPTX/MD)
+3. Ingestion Service processes documents asynchronously:
+   a. Parse documents with format-specific parsers
+   b. Split text into 500-token chunks with 50-token overlap
+   c. Extract metadata using GPT-4o-mini (system, module, version, topics)
+   d. Generate embeddings with text-embedding-3-large (3072D)
+   e. Batch upsert to ChromaDB with full metadata
+   f. Update job status in PostgreSQL
+4. Admin monitors job progress via dashboard
+5. Metadata synced to Lark Base
+6. Documents immediately searchable by bot via hybrid search
+```
+
+**Query Flow:**
+```
+1. User asks question via Lark Bot
+2. Agent Orchestrator receives query
+3. Query Service performs hybrid search:
+   a. BM25 keyword search (top 10 results)
+   b. Semantic vector search (top 10 results)
+   c. Merge with Reciprocal Rank Fusion (RRF)
+   d. Rerank with Jina AI (top 5 final results)
+4. Agent receives ranked, relevant context
+5. Agent generates response with citations
+6. Response formatted and sent to user
 ```
 
 ### Data Flow Diagram
@@ -388,10 +444,17 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
 # Terminal 2: Ingestion Service
-cd backend/ingestion-service
+cd backend/ingestion-query-service
 pip install -r requirements.txt
-celery -A app.tasks worker --loglevel=info
-uvicorn app.main:app --reload --port 8001
+
+# Start Celery worker for async processing
+celery -A app.tasks worker --loglevel=info --pool=solo  # Windows
+# OR
+celery -A app.tasks worker --loglevel=info              # Linux/Mac
+
+# Start FastAPI service (in another terminal)
+python start.py  # Pre-flight checks
+uvicorn app.main:app --reload --port 7020
 
 # Terminal 3: Admin API
 cd backend/admin-api
@@ -417,8 +480,12 @@ npm run dev
 **8. Verify Installation**
 - Access admin console: http://localhost:5173
 - Send test message to Lark bot
-- Check health endpoint: http://localhost:8000/health
-- Verify Admin API health: http://localhost:8002/health
+- Check health endpoints:
+  - Agent Orchestrator: http://localhost:8000/health
+  - Ingestion Service: http://localhost:7020/health
+  - Admin API: http://localhost:8002/health
+- Test document upload via admin console
+- Verify Celery worker is processing jobs
 
 ---
 
@@ -435,34 +502,47 @@ npm run dev
 
 - **Caching Strategy:**
   - Document embeddings cached in ChromaDB
+  - BM25 indices cached in memory for fast keyword search
+  - Query results cached in Redis (5-minute TTL for repeated queries)
   - Lark API responses cached in Redis (5-minute TTL)
   - User sessions cached in Redis for fast lookup
 
 - **Batch Processing:**
   - Document ingestion processed in background via Celery
+  - Batch upsert to ChromaDB (50 chunks per batch)
   - Large file uploads chunked to avoid memory issues
+  - Parallel processing for multiple files
 
 - **Database Optimization:**
-  - Indexed fields: `user_id`, `conversation_id`, `timestamp`, `issue_id`
+  - Indexed fields: `user_id`, `conversation_id`, `timestamp`, `issue_id`, `job_id`
   - Connection pooling with SQLAlchemy (pool_size=10, max_overflow=20)
   - Query optimization with EXPLAIN ANALYZE validation
+  - Batch queries for metadata extraction
+
+- **Search Optimization:**
+  - BM25 pre-computed indices for fast keyword retrieval
+  - Vector similarity search optimized with HNSW indices in ChromaDB
+  - Parallel execution of BM25 and semantic search
+  - Reranking limited to top candidates (5-10 results)
 
 - **Rate Limiting:**
   - User: 60 requests/minute
   - Admin: 300 requests/minute
   - Webhook: 1000 requests/minute
+  - Ingestion API: 10 uploads per hour per admin
 
 ### Validation & Constraints
 
 - **Input Validation:**
   - Max message length: 4000 characters
-  - File upload limits: 50MB per file
-  - Supported formats: PDF, DOCX, PPTX only
+  - File upload limits: 50MB per file, 10 files per batch
+  - Supported formats: PDF, DOCX, PPTX, MD only
 
 - **Business Logic Constraints:**
   - Conversation history limited to last 50 messages
-  - Document chunks max 1000 tokens
+  - Document chunks: 500 tokens with 50 token overlap
   - Test execution timeout: 5 minutes
+  - Ingestion job timeout: 30 minutes per batch
 
 ---
 
@@ -477,8 +557,9 @@ cd backend/agent-orchestrator
 pytest tests/ -v --cov=app
 
 # Ingestion Service
-cd backend/ingestion-service
-pytest tests/ -v --cov=app
+cd backend/ingestion-query-service
+pytest test_ingestion.py -v  # Integration tests
+pytest tests/ -v --cov=app   # Full test suite
 
 # Admin API
 cd backend/admin-api
@@ -591,14 +672,39 @@ git tag -a v2.1.0 -m "Production release v2.1.0"
 ### Configuration Parameters
 
 **Environment Variables:**
+
+**Core Services:**
 - `ENV`: development | staging | production
 - `LOG_LEVEL`: DEBUG | INFO | WARNING | ERROR
 - `DATABASE_URL`: PostgreSQL connection string
 - `REDIS_URL`: Redis connection string
 - `CHROMADB_URL`: ChromaDB API endpoint
+
+**Lark Integration:**
 - `LARK_APP_ID`: Lark application ID
 - `LARK_APP_SECRET`: Lark application secret
+
+**AI Services:**
 - `OPENAI_API_KEY`: OpenAI API key
+- `OPENAI_MODEL_METADATA`: Model for metadata extraction (default: gpt-4o-mini)
+- `OPENAI_MODEL_EMBEDDING`: Model for embeddings (default: text-embedding-3-large)
+
+**Ingestion Service:**
+- `CHUNK_SIZE`: Token count per chunk (default: 500)
+- `CHUNK_OVERLAP`: Overlap between chunks (default: 50)
+- `MAX_FILE_SIZE`: Maximum file size in MB (default: 50)
+- `MAX_BATCH_SIZE`: Maximum files per upload (default: 10)
+- `CELERY_BROKER_URL`: Redis URL for Celery
+- `CELERY_RESULT_BACKEND`: Redis URL for task results
+
+**Query Service:**
+- `BM25_TOP_K`: Number of BM25 results (default: 10)
+- `SEMANTIC_TOP_K`: Number of semantic results (default: 10)
+- `RRF_K`: RRF constant for fusion (default: 60)
+- `RERANK_TOP_K`: Final reranked results (default: 5)
+- `JINA_API_KEY`: Jina AI API key for reranking
+
+**External Integrations:**
 - `GITHUB_TOKEN`: GitHub personal access token
 
 ### Post-Deployment Validation
@@ -627,12 +733,19 @@ curl https://admin.projectclover.com
 - 📊 **Analytics Dashboard:** Pattern detection and heatmaps for common issues
 - 🌐 **Multi-Language Support:** Expand beyond English documentation
 - 🔗 **API Gateway:** Public API for external integrations
+- 🔍 **Advanced Query Features:**
+  - Multi-modal search (images, diagrams, tables)
+  - Question answering with confidence scores
+  - Citation tracking and source validation
+  - Temporal search (find documents by date range)
 
 **Phase 3 (Q2 2026):**
 - 🧠 **Fine-tuned Models:** Custom LLM trained on organization-specific data
 - 📱 **Mobile App:** Native iOS/Android clients (beyond Lark mobile)
 - 🎯 **Proactive Alerts:** Bot suggests solutions before users ask
 - 🔐 **Advanced RBAC:** Custom roles beyond job titles
+- 📚 **Knowledge Graph:** Build relationships between documents and concepts
+- 🔄 **Incremental Updates:** Real-time document updates without full reingestion
 
 ### Integration Opportunities
 
@@ -648,6 +761,7 @@ curl https://admin.projectclover.com
 
 | Version | Date | Author | Notes |
 |---------|------|--------|-------|
+| 2.2.0 | 2025-11-03 | Jomar Talambayan | Complete ingestion service POC: multi-format document parsing (PDF/DOCX/PPTX/MD), AI metadata extraction, ChromaDB vector storage, async Celery processing, query service with hybrid search (BM25 + semantic + RRF), Jina AI reranking |
 | 2.1.0 | 2025-10-28 | Jomar Talambayan | Launched Admin API with JWT auth & health dashboards, delivered React admin console with Tailwind UI, seeded docs & pytest suites for administrative flows |
 | 2.0.0 | 2025-10-26 | Jomar Talambayan | Major architectural update: Lark Bot as primary interface, separate Admin Console, webhook architecture, Lark Base integration, MCP for GitHub/Playwright |
 | 1.0.0 | 2025-10-01 | Jomar Talambayan | Initial concept and requirements gathering |

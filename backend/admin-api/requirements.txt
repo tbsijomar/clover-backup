@@ -9,11 +9,13 @@ python-multipart>=0.0.20
 SQLAlchemy>=2.0.40
 psycopg2-binary>=2.9.11
 alembic>=1.16.4
+redis>=5.0.0  # For Redis health checks
 
 # Authentication & Security
 python-jose[cryptography]>=3.4.0
 passlib[bcrypt]>=1.7.4
-bcrypt>=3.2.2
+# passlib 1.x expects bcrypt <4; bcrypt 4+ enforces strict 72-byte checks that break passlib's backend self-tests.
+bcrypt>=3.2.2,<4.0
 pydantic>=2.12.2
 pydantic[email]
 

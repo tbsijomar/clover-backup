@@ -14,6 +14,8 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { UserManagementPage } from "@/pages/UserManagementPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import KnowledgeBasePage from "@/pages/KnowledgeBasePage";
+import QueryTestPage from "@/pages/QueryTestPage";
 
 function App() {
   return (
@@ -41,6 +43,26 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <DashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/knowledge-base"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <KnowledgeBasePage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/query-test"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <QueryTestPage />
                 </Layout>
               </ProtectedRoute>
             }

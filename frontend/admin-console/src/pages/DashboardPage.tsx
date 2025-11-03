@@ -4,13 +4,15 @@
 
 import { useEffect, useState } from "react";
 import { dashboardApi } from "@/lib/api";
-import type { DashboardResponse, ServiceStatus } from "@/lib/types";
+import type { DashboardResponse, ServiceStatus, ServiceHealth } from "@/lib/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Activity, Users, MessageSquare, TestTube } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Activity, Users, MessageSquare, TestTube, RefreshCw } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { CloverLogo } from "@/components/branding/CloverLogo";
+import { toast } from "sonner";
 
 const getStatusColor = (status: ServiceStatus) => {
   switch (status) {
@@ -29,6 +31,7 @@ export function DashboardPage() {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshingServices, setRefreshingServices] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -49,6 +52,53 @@ export function DashboardPage() {
     const interval = setInterval(loadDashboard, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  const refreshService = async (serviceName: string) => {
+    setRefreshingServices((prev) => new Set(prev).add(serviceName));
+
+    try {
+      let updatedService: ServiceHealth;
+
+      switch (serviceName) {
+        case "Redis":
+          updatedService = await dashboardApi.checkRedisHealth();
+          break;
+        case "PostgreSQL":
+          updatedService = await dashboardApi.checkPostgreSQLHealth();
+          break;
+        case "ChromaDB":
+          updatedService = await dashboardApi.checkChromaDBHealth();
+          break;
+        case "Ingestion Service":
+          updatedService = await dashboardApi.checkIngestionServiceHealth();
+          break;
+        default:
+          throw new Error(`Unknown service: ${serviceName}`);
+      }
+
+      // Update the service in the dashboard state
+      setDashboard((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          services: prev.services.map((s) =>
+            s.name === serviceName ? updatedService : s
+          ),
+        };
+      });
+
+      toast.success(`${serviceName} refreshed`);
+    } catch (err) {
+      console.error(`Failed to refresh ${serviceName}:`, err);
+      toast.error(`Failed to refresh ${serviceName}`);
+    } finally {
+      setRefreshingServices((prev) => {
+        const next = new Set(prev);
+        next.delete(serviceName);
+        return next;
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -204,7 +254,7 @@ export function DashboardPage() {
           <div className="space-y-4">
             {services.map((service, index) => (
               <div key={service.name}>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-3">
                       <h3 className="font-medium text-foreground">{service.name}</h3>
@@ -224,14 +274,33 @@ export function DashboardPage() {
                     )}
                   </div>
 
-                  {service.latency_p50_ms && (
-                    <div className="text-right">
-                      <div className="text-sm font-medium text-foreground">
-                        {service.latency_p50_ms.toFixed(0)}ms
+                  <div className="flex items-start gap-3">
+                    {service.latency_p50_ms && (
+                      <div className="text-right">
+                        <div className="text-sm font-medium text-foreground">
+                          {service.latency_p50_ms.toFixed(0)}ms
+                        </div>
+                        <div className="text-xs text-muted-foreground">p50 latency</div>
                       </div>
-                      <div className="text-xs text-muted-foreground">p50 latency</div>
-                    </div>
-                  )}
+                    )}
+
+                    {/* Manual Refresh Button */}
+                    {["Redis", "PostgreSQL", "ChromaDB", "Ingestion Service"].includes(service.name) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refreshService(service.name)}
+                        disabled={refreshingServices.has(service.name)}
+                        className="border-[#37A533] text-[#37A533] hover:bg-[#37A533] hover:text-white"
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${
+                            refreshingServices.has(service.name) ? "animate-spin" : ""
+                          }`}
+                        />
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {service.latency_p95_ms && service.latency_p99_ms && (

@@ -1,13 +1,14 @@
 """
 Dashboard and service health monitoring routes
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_
 from datetime import datetime, timedelta
-from typing import List
+from sqlalchemy import func, and_
+from typing import List, Dict, Optional
 import httpx
 import asyncio
+import logging
 
 from app.database import get_db
 from app.models import User, Conversation, TestRun, DocumentIngestJob, UserStatus
@@ -16,14 +17,17 @@ from app.schemas import (
 )
 from app.dependencies import get_current_admin_user
 from app.config import settings
+from app.health_checks import check_redis_health, check_postgresql_health
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
-
 
 async def check_service_health(
     service_name: str,
     url: str,
-    health_endpoint: str = "/health"
+    health_endpoint: str = "/health",
+    headers: Optional[Dict[str, str]] = None
 ) -> ServiceHealth:
     """
     Check health of an external service.
@@ -39,11 +43,13 @@ async def check_service_health(
     try:
         async with httpx.AsyncClient(timeout=settings.HEALTH_CHECK_TIMEOUT) as client:
             start_time = datetime.utcnow()
-            response = await client.get(f"{url}{health_endpoint}")
+            response = await client.get(f"{url}{health_endpoint}", headers=headers)
             latency = (datetime.utcnow() - start_time).total_seconds() * 1000
             
             if response.status_code == 200:
                 data = response.json()
+                
+                logger.info(f"{service_name} health check data: {data}")
                 
                 return ServiceHealth(
                     name=service_name,
@@ -56,6 +62,9 @@ async def check_service_health(
                     message="Service is healthy"
                 )
             else:
+                
+                logger.info(f"{service_name} health check failed with status {response.status_code}")
+                
                 return ServiceHealth(
                     name=service_name,
                     status=ServiceStatusEnum.DEGRADED,
@@ -134,7 +143,8 @@ async def get_system_metrics(db: Session) -> SystemOverview:
 @router.get("", response_model=DashboardResponse)
 async def get_dashboard(
     current_admin: User = Depends(get_current_admin_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    authorization: str = Header(None)
 ):
     """
     Get dashboard overview with system metrics and service health.
@@ -145,15 +155,19 @@ async def get_dashboard(
     system_overview = await get_system_metrics(db)
     
     # Check health of all services in parallel
+    auth_headers = {"Authorization": authorization} if authorization else None
+
     service_checks = [
-        # check_service_health(
-        #     "Agent Orchestrator",
-        #     settings.AGENT_ORCHESTRATOR_URL
-        # ),
+        check_service_health(
+            "Ingestion Service",
+            settings.INGESTION_SERVICE_URL,
+            "/api/v1/health",
+            headers=auth_headers
+        ),
         check_service_health(
             "ChromaDB",
             settings.CHROMADB_URL,
-            "/api/v2/healthcheck"
+            "/api/v2/heartbeat"
         )
     ]
     
@@ -162,47 +176,70 @@ async def get_dashboard(
         service_checks.append(
             check_service_health(
                 "OCR Service",
-                settings.OCR_SERVICE_URL
+                settings.OCR_SERVICE_URL,
+                headers=auth_headers
             )
         )
     
-    # Execute all health checks in parallel
-    services = await asyncio.gather(*service_checks)
+    # Execute HTTP health checks in parallel
+    http_services = await asyncio.gather(*service_checks)
     
-    # Add GitHub MCP status (note: MCP runs through agent orchestrator)
-    # services.append(
-    #     ServiceHealth(
-    #         name="GitHub MCP",
-    #         status=ServiceStatusEnum.UP,
-    #         message="MCP runs via Agent Orchestrator",
-    #         last_heartbeat=datetime.utcnow()
-    #     )
-    # )
+    # Check Redis
+    redis_result = await check_redis_health(
+        host=settings.DATABASE_HOST,  # Assuming Redis is on same host
+        port=7030,
+        password=settings.REDIS_PASSWORD  # Update if Redis has password
+    )
+    
+    redis_service = ServiceHealth(
+        name="Redis",
+        status=ServiceStatusEnum(redis_result["status"]),
+        last_heartbeat=datetime.utcnow() if redis_result["status"] == "UP" else None,
+        latency_p50_ms=redis_result.get("latency_ms"),
+        message=redis_result["message"]
+    )
+    
+    # Check PostgreSQL
+    postgres_result = await check_postgresql_health(settings.DATABASE_URL)
+    
+    postgres_service = ServiceHealth(
+        name="PostgreSQL",
+        status=ServiceStatusEnum(postgres_result["status"]),
+        last_heartbeat=datetime.utcnow() if postgres_result["status"] == "UP" else None,
+        latency_p50_ms=postgres_result.get("latency_ms"),
+        message=postgres_result["message"]
+    )
+    
+    # Combine all services
+    all_services = [redis_service, postgres_service] + list(http_services)
     
     return DashboardResponse(
         system_overview=system_overview,
-        services=list(services),
+        services=all_services,
         timestamp=datetime.utcnow()
     )
 
 
 @router.get("/services", response_model=List[ServiceHealth])
 async def get_services_status(
-    current_admin: User = Depends(get_current_admin_user)
+    current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+    authorization: str = Header(None)
 ):
     """
     Get detailed status for all services.
     
     Requires admin role.
     """
+    # Check all HTTP services
+    auth_headers = {"Authorization": authorization} if authorization else None
+
     service_checks = [
         check_service_health(
-            "Agent Orchestrator",
-            settings.AGENT_ORCHESTRATOR_URL
-        ),
-        check_service_health(
             "Ingestion Service",
-            settings.INGESTION_SERVICE_URL
+            settings.INGESTION_SERVICE_URL,
+            "/api/v1/health",
+            headers=auth_headers
         ),
         check_service_health(
             "ChromaDB",
@@ -215,24 +252,123 @@ async def get_services_status(
         service_checks.append(
             check_service_health(
                 "OCR Service",
-                settings.OCR_SERVICE_URL
+                settings.OCR_SERVICE_URL,
+                headers=auth_headers
             )
         )
     
-    services = await asyncio.gather(*service_checks)
+    http_services = await asyncio.gather(*service_checks)
     
-    # Add GitHub MCP
-    services_list = list(services)
-    services_list.append(
-        ServiceHealth(
-            name="GitHub MCP",
-            status=ServiceStatusEnum.UP,
-            message="MCP runs via Agent Orchestrator",
-            last_heartbeat=datetime.utcnow()
-        )
+    # Check Redis
+    redis_result = await check_redis_health(
+        host=settings.DATABASE_HOST,
+        port=6379,
+        password=None
     )
     
-    return services_list
+    redis_service = ServiceHealth(
+        name="Redis",
+        status=ServiceStatusEnum(redis_result["status"]),
+        last_heartbeat=datetime.utcnow() if redis_result["status"] == "UP" else None,
+        latency_p50_ms=redis_result.get("latency_ms"),
+        message=redis_result["message"]
+    )
+    
+    # Check PostgreSQL
+    postgres_result = await check_postgresql_health(settings.DATABASE_URL)
+    
+    postgres_service = ServiceHealth(
+        name="PostgreSQL",
+        status=ServiceStatusEnum(postgres_result["status"]),
+        last_heartbeat=datetime.utcnow() if postgres_result["status"] == "UP" else None,
+        latency_p50_ms=postgres_result.get("latency_ms"),
+        message=postgres_result["message"]
+    )
+    
+    # Combine all services
+    all_services = [redis_service, postgres_service] + list(http_services)
+    
+    return all_services
+
+
+@router.get("/services/redis", response_model=ServiceHealth)
+async def check_redis_service(
+    current_admin: User = Depends(get_current_admin_user)
+):
+    """
+    Check Redis service health (manual refresh).
+    
+    Requires admin role.
+    """
+    result = await check_redis_health(
+        host=settings.DATABASE_HOST,
+        port=6379,
+        password=None
+    )
+    
+    return ServiceHealth(
+        name="Redis",
+        status=ServiceStatusEnum(result["status"]),
+        last_heartbeat=datetime.utcnow() if result["status"] == "UP" else None,
+        latency_p50_ms=result.get("latency_ms"),
+        message=result["message"]
+    )
+
+
+@router.get("/services/postgresql", response_model=ServiceHealth)
+async def check_postgresql_service(
+    current_admin: User = Depends(get_current_admin_user)
+):
+    """
+    Check PostgreSQL service health (manual refresh).
+    
+    Requires admin role.
+    """
+    result = await check_postgresql_health(settings.DATABASE_URL)
+    
+    return ServiceHealth(
+        name="PostgreSQL",
+        status=ServiceStatusEnum(result["status"]),
+        last_heartbeat=datetime.utcnow() if result["status"] == "UP" else None,
+        latency_p50_ms=result.get("latency_ms"),
+        message=result["message"]
+    )
+
+
+@router.get("/services/chromadb", response_model=ServiceHealth)
+async def check_chromadb_service(
+    current_admin: User = Depends(get_current_admin_user)
+):
+    """
+    Check ChromaDB service health (manual refresh).
+    
+    Requires admin role.
+    """
+    return await check_service_health(
+        "ChromaDB",
+        settings.CHROMADB_URL,
+        "/api/v1/heartbeat"
+    )
+
+
+@router.get("/services/ingestion", response_model=ServiceHealth)
+async def check_ingestion_service(
+    current_admin: User = Depends(get_current_admin_user),
+    authorization: str = Header(None)
+):
+    """
+    Check Ingestion Service health (manual refresh).
+    
+    Requires admin role.
+    """
+    auth_headers = {"Authorization": authorization} if authorization else None
+
+    return await check_service_health(
+        "Ingestion Service",
+        settings.INGESTION_SERVICE_URL,
+        "/api/v1/health",
+        headers=auth_headers
+    )
 
 
 @router.get("/metrics/users")
