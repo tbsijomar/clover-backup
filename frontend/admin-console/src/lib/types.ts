@@ -206,6 +206,109 @@ export interface APIError {
   }>;
 }
 
+// ==================== Knowledge Base Types ====================
+
+export const FileStatus = {
+  PENDING: "pending",
+  PARSING: "parsing",
+  CHUNKING: "chunking",
+  EXTRACTING_METADATA: "extracting_metadata",
+  EMBEDDING: "embedding",
+  STORING: "storing",
+  COMPLETED: "completed",
+  FAILED: "failed",
+} as const;
+
+export type FileStatus = (typeof FileStatus)[keyof typeof FileStatus];
+
+export const SystemType = {
+  PEOPLENAVEX: "PeopleNaveeX",
+  SAP_B1: "SAP B1",
+  CUSTOM: "Custom"
+} as const;
+
+export type SystemType = (typeof SystemType)[keyof typeof SystemType];
+
+export const ModuleType = {
+  PAYROLL: "Payroll",
+  GL: "GL",
+  AR: "AR",
+  AP: "AP",
+  HR: "HR",
+  CUSTOM: "Custom",
+} as const;
+
+export type ModuleType = (typeof ModuleType)[keyof typeof ModuleType];
+
+export interface DocumentMetadata {
+  system?: SystemType;
+  module?: ModuleType;
+  version?: string;
+  tags?: string[];
+}
+
+export interface UploadFileResponse {
+  job_id: string;
+  filename: string;
+  file_path: string;
+  status: FileStatus;
+  message: string;
+}
+
+export interface IngestionJobRequest {
+  job_id: string;
+  collection_name: string;
+  user_role?: string;
+  additional_metadata?: DocumentMetadata;
+}
+
+export interface IngestionJobResponse {
+  job_id: string;
+  status: FileStatus;
+  message: string;
+  files_processed: number;
+  chunks_created: number;
+  documents_stored: number;
+  errors: string[];
+}
+
+export interface IngestionJobStatus {
+  job_id: string;
+  status: FileStatus;
+  files: Array<{
+    filename: string;
+    file_path: string;
+  }>;
+  progress: Record<string, unknown>;
+  created_at: string;
+  completed_at: string | null;
+  error: string | null;
+}
+
+export interface DocIngestJob {
+  id: string;
+  filename: string;
+  file_size_bytes: number | null;
+  format: string | null;
+  metadata: DocumentMetadata | null;
+  status: FileStatus;
+  chunks_total: number | null;
+  chunks_processed: number | null;
+  chromadb_collection: string | null;
+  lark_base_record_id: string | null;
+  error_message: string | null;
+  created_by: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface CollectionStats {
+  collection_name: string;
+  document_count: number;
+  metadata: Record<string, unknown>;
+}
+
 // ==================== Context Types ====================
 
 export interface AuthContextType {

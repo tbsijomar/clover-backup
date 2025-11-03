@@ -8,7 +8,6 @@ ChromaDB is deployed as a client-server API service for Project Clover. All inte
 
 ```python
 import chromadb
-from chromadb.config import Settings
 
 # Connect to ChromaDB server (not persistent client)
 client = chromadb.HttpClient(
@@ -23,24 +22,6 @@ client = chromadb.HttpClient(
 # Verify connection
 heartbeat = client.heartbeat()  # Returns timestamp if healthy
 print(f"ChromaDB connected: {heartbeat}ms")
-```
-
-### Configuration Best Practices
-
-```python
-# Client with timeout and retry configuration
-from chromadb.config import Settings
-
-settings = Settings(
-    chroma_api_impl="chromadb.api.fastapi.FastAPI",
-    chroma_server_host="chromadb-server.internal",
-    chroma_server_http_port=8000,
-    chroma_client_auth_provider="chromadb.auth.token.TokenAuthClientProvider",
-    chroma_client_auth_credentials="your-token",
-    anonymized_telemetry=False  # Disable telemetry for internal use
-)
-
-client = chromadb.Client(settings)
 ```
 
 ## Collection Management

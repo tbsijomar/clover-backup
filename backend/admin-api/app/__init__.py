@@ -10,6 +10,12 @@ from app.config import settings
 # Create log file
 log_file = f"{datetime.now().strftime('%Y_%m_%d')}_admin_api.log"
 
+# Disable logging for external libraries to reduce noise
+logging.getLogger("sqlalchemy.engine.Engine").setLevel(logging.WARNING)
+logging.getLogger("httpcore.connection").setLevel(logging.WARNING)
+logging.getLogger("httpcore.http11").setLevel(logging.WARNING)
+logging.getLogger("passlib.utils.compat").setLevel(logging.WARNING)
+
 # Get project root directory (go 3 levels up from this file: app -> admin-api -> backend -> project_clover)
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(current_dir)))

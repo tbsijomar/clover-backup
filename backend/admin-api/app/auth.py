@@ -44,7 +44,9 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if password matches, False otherwise
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    clean_pwd = plain_password.strip().encode('utf-8')[:72]
+    
+    return pwd_context.verify(clean_pwd, hashed_password)
 
 
 # ==================== JWT Token Management ====================

@@ -4,6 +4,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ---
 
+## Documentation Standards
+
+**IMPORTANT:** When creating or updating documentation files (README.md, CHANGELOG, SOP documents, or any other markdown files):
+
+- **Never use emojis** in documentation unless explicitly requested by the user
+- **Never create unnecessary documentation** unless explicitly prompted or undeniably needed
+- Only create new documentation files when:
+  - The user explicitly requests it
+  - It is absolutely critical for the project functionality
+  - Updating existing documentation is not sufficient
+- Always prefer editing existing documentation over creating new files
+- Follow the project's documentation standards found in `docs/[SOP]WritingREADME.md` and `docs/[SOP]WritingCHANGELOG.md`
+
+---
+
 ## Project Overview
 
 **Project Clover** is an AI-powered copilot platform accessible through **Lark Bot messaging**, designed for Functional Consultants (FCs) and Developers. It provides conversational AI assistance for issue validation, code navigation, and automated test generation.
@@ -61,7 +76,13 @@ celery -A app.tasks worker --loglevel=info
 # Admin API
 cd backend/admin-api
 pip install -r requirements.txt
+# Optional: Run pre-flight checks before starting
+python start.py                        # Interactive startup helper
+# Or start directly:
 uvicorn app.main:app --reload --port 8002
+
+# Create initial admin user (first-time setup only)
+python create_admin.py
 ```
 
 **Frontend (Node.js 18+):**
@@ -90,11 +111,18 @@ pytest tests/test_agent.py -v
 pytest tests/integration/ -v
 ```
 
+**Admin API Tests:**
+```bash
+cd backend/admin-api
+pytest -c pytest.ini -v                # Run all tests
+pwsh ./run_auth_tests.ps1             # Windows helper for auth suite (optional)
+```
+
 **Frontend Tests:**
 ```bash
 cd frontend/admin-console
-npm run test         # Run unit tests
-npm run test:e2e     # Run end-to-end tests
+# Note: Test scripts are not yet configured in package.json
+# Tests should be added as the project matures
 ```
 
 ### Database Management
@@ -144,8 +172,18 @@ python -m alembic upgrade head
 - **Dependencies:** FastAPI, Celery, Redis, pypdf, python-docx, python-pptx, chromadb
 
 **3. Admin API** (`backend/admin-api/`)
-- **Purpose:** Backend for React admin console (currently placeholder)
-- **Planned Features:** User management, knowledge base admin, API key rotation, metrics
+- **Purpose:** Backend for React admin console with JWT authentication and system management
+- **Key Components:**
+  - `app/main.py` - FastAPI application entry point
+  - `app/routes/auth.py` - Login, token refresh, password reset
+  - `app/routes/users.py` - User lifecycle management endpoints
+  - `app/routes/dashboard.py` - Metrics aggregation and service health checks
+  - `app/routes/audit.py` - Audit log retrieval endpoints
+  - `app/auth.py` - JWT utilities and password helpers
+  - `create_admin.py` - Utility for seeding first admin user
+  - `start.py` - Interactive pre-flight checks and launcher
+- **Features:** User management, health dashboards, API key rotation, audit logging
+- **Dependencies:** FastAPI, SQLAlchemy, python-jose, passlib, httpx
 
 ### Frontend Architecture
 
@@ -481,6 +519,14 @@ async def call_external_service():
 - `backend/agent-orchestrator/app/services/auth.py:validate_lark_token()`
 - `backend/agent-orchestrator/app/services/auth.py:get_user_role()`
 
+**Admin API:**
+- `backend/admin-api/app/routes/auth.py` - JWT authentication endpoints
+- `backend/admin-api/app/routes/users.py` - User management CRUD
+- `backend/admin-api/app/routes/dashboard.py` - System health metrics
+- `backend/admin-api/app/routes/audit.py` - Audit log queries
+- `backend/admin-api/create_admin.py` - First admin user creation
+- `backend/admin-api/start.py` - Startup diagnostics
+
 ---
 
 ## Common Development Tasks
@@ -573,23 +619,35 @@ kubectl apply -f infrastructure/kubernetes/
 - **Executive Summary:** `docs/[ES]ProjectClover.md` - Leadership overview
 - **Requirements Specification:** `docs/[SRS]ProjectClover.md` - Detailed technical specs
 - **ChromaDB Patterns:** `docs/chromadb_patterns.md` - Vector DB usage guide
+- **FastAPI Patterns:** `docs/fastapi_patterns.md` - FastAPI best practices and patterns
 - **LangGraph Patterns:** `docs/langgraph_patterns.md` - Agent design patterns
 - **MCP Integration:** `docs/mcp_integration.md` - GitHub/Playwright MCP setup
 - **Agent Nodes:** `docs/agent_nodes.md` - Node-by-node documentation
+- **SOP: Writing README:** `docs/[SOP]WritingREADME.md` - Documentation standards
+- **SOP: Writing CHANGELOG:** `docs/[SOP]WritingCHANGELOG.md` - Changelog standards
 
 ---
 
 ## Project Versioning
 
 **Current Version:** 2.1.0
-**Release Date:** October 26, 2025
-**Major Changes from v1.0.0:**
+
+**Release Date:** October 28, 2025
+
+**Major Changes from v2.0.0:**
+- FastAPI-powered Admin API with JWT auth, refresh tokens, and health dashboards
+- React + Vite admin console with end-to-end auth flows and system management
+- Comprehensive audit logging for administrative actions
+- User lifecycle management with RBAC enforcement
+- Service health aggregation across all backend services
+
+**Major Changes from v1.0.0 to v2.0.0:**
 - Lark Bot as primary interface (replaced custom web UI)
-- Separate Admin Console (React + Vite + Tailwind)
-- Webhook architecture (asynchronous processing)
+- LangGraph Deep Agents with webhook architecture
 - Lark Base integration for issue tracking
 - GitHub MCP and Playwright MCP integrations
-- PostgreSQL conversation history
-- OAuth/SSO authentication
+- PostgreSQL conversation history with full-text search
+- OAuth/SSO authentication with job-title-based RBAC
+- ChromaDB RAG with Redis caching
 
 See `CHANGELOG` for detailed commit history.

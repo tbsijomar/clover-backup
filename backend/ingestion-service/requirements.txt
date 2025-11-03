@@ -1,8 +1,0 @@
-# Dependencies for Ingestion Service
-fastapi
-celery
-chromadb
-psycopg2
-pymupdf
-python-docx
-python-pptx
