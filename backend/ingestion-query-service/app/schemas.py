@@ -32,7 +32,6 @@ class SystemType(str, Enum):
     PEOPLENAVEX = "PeopleNaveeX"
     SAP_B1 = "SAP B1"
     CUSTOM = "Custom"
-    UNKNOWN = "Unknown"
 
 
 class ModuleType(str, Enum):
@@ -42,7 +41,7 @@ class ModuleType(str, Enum):
     AR = "AR"
     AP = "AP"
     HR = "HR"
-    UNKNOWN = "Unknown"
+    CUSTOM = "Custom"
 
 
 class UploadFileResponse(BaseModel):
@@ -165,3 +164,41 @@ class QueryStats(BaseModel):
     dense_search_count: int
     sparse_search_count: int
     rerank_count: int
+
+
+# GitHub Repository Ingestion Schemas
+
+class GitHubIngestionRequest(BaseModel):
+    """Request for GitHub repository ingestion"""
+    repo_url: str = Field(..., description="GitHub repository URL")
+    collection_name: str = Field(..., description="Target ChromaDB collection")
+    exclude_patterns: Optional[List[str]] = Field(
+        None,
+        description="Patterns to exclude (e.g., ['*.log', 'node_modules/*', 'venv/'])"
+    )
+    include_patterns: Optional[List[str]] = Field(
+        None,
+        description="Patterns to include (e.g., ['*.py', '*.js', '*.md'])"
+    )
+    branch: Optional[str] = Field(
+        None,
+        description="Specific branch to analyze (defaults to repo's default branch)"
+    )
+    max_file_size: Optional[int] = Field(
+        None,
+        description="Maximum file size in bytes to process"
+    )
+    metadata_tags: Optional[List[str]] = Field(None, description="Additional metadata tags")
+    user_role: Optional[str] = Field(None, description="User role for access control")
+
+
+class GitHubIngestionResponse(BaseModel):
+    """Response for GitHub repository ingestion"""
+    job_id: str = Field(..., description="Unique job ID for tracking")
+    repo_url: str = Field(..., description="Repository URL")
+    status: FileStatus = Field(..., description="Processing status")
+    message: str = Field(..., description="Status message")
+    repository_name: Optional[str] = Field(None, description="Repository name")
+    files_analyzed: Optional[int] = Field(None, description="Number of files analyzed")
+    chunks_created: Optional[int] = Field(None, description="Number of chunks created")
+    documents_stored: Optional[int] = Field(None, description="Number of documents stored in ChromaDB")

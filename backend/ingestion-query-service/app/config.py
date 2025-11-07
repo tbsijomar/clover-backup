@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     
     # Application
     APP_NAME: str = "Project Clover - Ingestion Service"
-    APP_VERSION: str = "2.2.0"
+    APP_VERSION: str = "3.0.0"
     ENV: str = "development"
     DEBUG: bool = True
     API_PREFIX: str = "/api/v1"
@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     # JWT Authentication (shared with admin-api)
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
+    
+    # Bot API Authentication (for agent-orchestrator)
+    BOT_API_SECRET: str = os.getenv("BOT_API_SECRET", "")  # Shared secret for bot queries
     
     # Logging
     LOG_LEVEL: str = "INFO"

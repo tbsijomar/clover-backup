@@ -150,7 +150,6 @@ vite.config.ts.timestamp-*
 
 # Ingestion Service Files
 /backend/ingestion-query-service/app/parsers/sample_documents/
-/backend/ingestion-query-service/*.md
 
 # Root Documents
 IMPLEMENTATION_SUMMARY_KNOWLEDGE_BASE.md
@@ -158,3 +157,11 @@ KNOWLEDGE_BASE_QUICK_START.md
 
 # Frontend Irrelevant Files
 /frontend/admin-console/*.md
+
+# Miscellaneous
+MEMORY_IMPLEMENTATION_COMPLETE.md
+REVISED_MEMORY_PLAN.md
+
+# Images
+*.png
+*.jpg

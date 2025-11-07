@@ -27,11 +27,13 @@ from .schemas import (
     FileStatus,
     QueryRequest,
     QueryResponse,
-    SearchResult
+    SearchResult,
+    GitHubIngestionRequest,
+    GitHubIngestionResponse
 )
-from .tasks import celery_app, process_document, process_batch
+from .tasks import celery_app, process_document, process_batch, process_github_repository
 from .services import chromadb_service, query_service
-from .dependencies import get_current_admin_user
+from .dependencies import get_current_admin_user, verify_bot_secret
 
 # Configure logging
 logging.basicConfig(level=settings.LOG_LEVEL)
@@ -190,7 +192,7 @@ async def upload_files(
                 _metadata={"collection_name": collection_name} if collection_name else {},
                 status="pending",
                 chromadb_collection=collection_name or settings.CHROMADB_COLLECTION_MAIN,
-                created_by=None  # Will be set from JWT token if available
+                created_by=current_admin.get("name") if current_admin else None  # Will be set from JWT token if available
             )
             
             db.add(db_job)
@@ -523,6 +525,103 @@ async def retry_job(
 
 
 @app.post(
+    f"{settings.API_PREFIX}/ingest/github",
+    response_model=GitHubIngestionResponse
+)
+async def ingest_github_repository(
+    request: GitHubIngestionRequest,
+    db: Session = Depends(get_db),
+    _current_admin=Depends(get_current_admin_user)
+):
+    """
+    Ingest a GitHub repository into ChromaDB (background processing)
+
+    This endpoint will submit a background task that:
+    1. Fetches repository content using GitIngest
+    2. Parses and extracts files based on include/exclude patterns
+    3. Chunks the repository content with markdown-aware splitting
+    4. Extracts metadata with GPT-4o-mini
+    5. Generates embeddings with text-embedding-3-large
+    6. Stores in ChromaDB
+
+    Args:
+        request: GitHubIngestionRequest with repo URL, patterns, and metadata
+
+    Returns:
+        GitHubIngestionResponse with job status
+    """
+    job_id = str(uuid.uuid4())
+
+    try:
+        logger.info(f"Submitting GitHub repository ingestion job for {request.repo_url}")
+
+        # Create job record in database
+        db_job = DocIngestJob(
+            id=uuid.UUID(job_id),
+            filename=request.repo_url.split('/')[-1],  # Use repo name as filename
+            file_size_bytes=0,  # Unknown for repos
+            chromadb_collection=request.collection_name,
+            format="github_repository",
+            status="pending",
+            created_by=_current_admin.get("name") if _current_admin else None,
+            created_at=datetime.utcnow(),
+            _metadata={
+                "source_type": "github_repository",
+                "repo_url": request.repo_url,
+                "metadata_tags": request.metadata_tags or [],
+                "exclude_patterns": request.exclude_patterns or [],
+                "include_patterns": request.include_patterns or [],
+                "branch": request.branch
+            }
+        )
+        db.add(db_job)
+        db.commit()
+
+        # Submit Celery task for background processing
+        task = process_github_repository.apply_async(
+            kwargs={
+                "repo_url": request.repo_url,
+                "job_id": job_id,
+                "collection_name": request.collection_name,
+                "exclude_patterns": request.exclude_patterns,
+                "include_patterns": request.include_patterns,
+                "branch": request.branch,
+                "max_file_size": request.max_file_size,
+                "metadata_tags": request.metadata_tags,
+                "user_role": request.user_role
+            }
+        )
+
+        logger.info(f"Started GitHub ingestion job {job_id} with task {task.id}")
+
+        return GitHubIngestionResponse(
+            job_id=job_id,
+            repo_url=request.repo_url,
+            status=FileStatus.PENDING,
+            message="GitHub repository ingestion started in background",
+            repository_name=None,
+            files_analyzed=None,
+            chunks_created=None,
+            documents_stored=None
+        )
+
+    except Exception as e:
+        logger.error(f"Error submitting GitHub ingestion job for {request.repo_url}: {e}", exc_info=True)
+
+        # Update job status to failed if job was created
+        if 'db_job' in locals():
+            db_job.status = "failed"
+            db_job.error_message = str(e)
+            db_job.finished_at = datetime.utcnow()
+            db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to start GitHub repository ingestion: {str(e)}"
+        )
+
+
+@app.post(
     f"{settings.API_PREFIX}/query",
     response_model=QueryResponse
 )
@@ -638,6 +737,68 @@ async def simple_query(
         )
 
 
+@app.post(
+    f"{settings.API_PREFIX}/query/bot",
+    response_model=QueryResponse
+)
+async def bot_query(
+    request: QueryRequest,
+    _bot_authenticated: bool = Depends(verify_bot_secret)
+):
+    """
+    Bot query endpoint for agent-orchestrator (no admin auth required)
+    
+    Uses hybrid search pipeline (same as /query endpoint):
+    1. Query Expansion (GPT-4o-mini generates 2 variations)
+    2. Dense Search (ChromaDB vector search, n=15)
+    3. Sparse Search (BM25 keyword search, n=15)
+    4. Reciprocal Rank Fusion (RRF to combine results)
+    5. Reranking (JINA AI reranker, top 10)
+    
+    Authentication: Requires BOT_API_SECRET in Authorization header
+    """
+    try:
+        result = query_service.query(
+            query=request.query,
+            collection_name=request.collection_name,
+            top_k=request.top_k,
+            filters=request.filters,
+            use_cache=True,
+            expand_queries=True,
+            use_hybrid_search=True,
+            use_reranking=True
+        )
+
+        # Convert to response model
+        search_results = [
+            SearchResult(
+                id=r['id'],
+                text=r['text'],
+                metadata=r['metadata'],
+                score=r['score'],
+                source=r['source']
+            )
+            for r in result['results']
+        ]
+
+        return QueryResponse(
+            query=result['query'],
+            expanded_queries=result['expanded_queries'],
+            results=search_results,
+            total_results=result['total_results'],
+            processing_time_ms=result['processing_time_ms'],
+            cache_hit=result['cache_hit'],
+            search_strategy=result['search_strategy']
+        )
+
+    except Exception as e:
+        logger.error(f"Error in bot query endpoint: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Query failed: {str(e)}"
+        )
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
@@ -646,4 +807,3 @@ if __name__ == "__main__":
         port=settings.PORT,
         reload=settings.DEBUG
     )
-

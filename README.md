@@ -5,10 +5,17 @@
 ---
 
 ## Document Metadata
-- **Document Version:** 2.2.0
-- **Last Updated Date:** November 3, 2025
+- **Document Version:** 3.0.0
+- **Last Updated Date:** November 7, 2025
 - **Project Status:** Draft
 - **Implementing Department:** Research & Development
+
+---
+
+## What's New in 3.0.0
+- **Deep-Agent supervisor pipeline** now owns intent classification, execution planning, and multi-agent delegation across RAG, Lark MCP, GitHub/Odoo, and future Playwright nodes (`backend/agent-orchestrator/app/services/nodes/supervisor_agent.py`, `task_executor.py`, `supervisor_synthesis.py`).
+- **Memory-driven context** combines semantic facts, episodic successes, and rolling conversation summaries through the new memory service and nodes, giving every reply durable personalization without leaking sensitive state (`backend/agent-orchestrator/app/services/memory_service.py`, `nodes/memory_loader.py`, `memory_writer.py`, `conversation_summarizer.py`).
+- **Admin console entry point** routes console sessions directly into the same LangGraph flow via the `admin_router` node and `/api/v1/agent/*` endpoints, so administrators can test workflows without Lark OAuth (`backend/agent-orchestrator/app/services/nodes/admin_router.py`, `app/api/admin_agent.py`).
 
 ---
 
@@ -17,6 +24,9 @@
 **Purpose:** Project Clover is an internal copilot that unifies organizational knowledge with on-demand GitHub retrieval and automated test generation. It serves as a conversational AI assistant accessible through Lark messaging, helping Functional Consultants validate issues against documentation and enabling Developers to navigate code and generate Playwright tests automatically.
 
 **Key Features:**
+- **Deep-Agent Supervisor (NEW v3.0.0)** - Unified node that classifies intent, builds execution plans, and delegates to specialized agents (RAG, Lark MCP, GitHub/Odoo, Playwright).
+- **Memory System (NEW v3.0.0)** - Semantic + episodic stores, rolling summaries, and privacy-preserving loaders/writers that keep user context inside PostgreSQL.
+- **Admin console agent (NEW v3.0.0)** - `/api/v1/agent` endpoints and the `admin_router` node let console sessions bypass OAuth while sharing orchestration, telemetry, and memory.
 - 💬 **Lark Bot Interface** - Primary interaction through natural conversation in Lark
 - 📚 **Knowledge Base RAG** - Document ingestion (PDF/DOCX/PPTX/MD) with ChromaDB vector search
   - Multi-format parsing with intelligent text extraction
@@ -761,6 +771,7 @@ curl https://admin.projectclover.com
 
 | Version | Date | Author | Notes |
 |---------|------|--------|-------|
+| 3.0.0 | 2025-11-07 | Jomar Talambayan | Supervisor-led Deep Agent orchestration, semantic+episodic memory stack, and admin console entry point shareable with Lark traffic |
 | 2.2.0 | 2025-11-03 | Jomar Talambayan | Complete ingestion service POC: multi-format document parsing (PDF/DOCX/PPTX/MD), AI metadata extraction, ChromaDB vector storage, async Celery processing, query service with hybrid search (BM25 + semantic + RRF), Jina AI reranking |
 | 2.1.0 | 2025-10-28 | Jomar Talambayan | Launched Admin API with JWT auth & health dashboards, delivered React admin console with Tailwind UI, seeded docs & pytest suites for administrative flows |
 | 2.0.0 | 2025-10-26 | Jomar Talambayan | Major architectural update: Lark Bot as primary interface, separate Admin Console, webhook architecture, Lark Base integration, MCP for GitHub/Playwright |
@@ -867,6 +878,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - `process_user_message()` - Main entry point for Lark messages
 - `retrieve_context()` - Queries ChromaDB for relevant documents
 - `execute_tool()` - Handles tool calls (GitHub MCP, Playwright, etc.)
+
+**Supervisor & Task Execution (`backend/agent-orchestrator/app/services/nodes/supervisor_agent.py`, `task_executor.py`, `supervisor_synthesis.py`):**
+- `supervisor_agent_node()` - Classifies every query into 9 types, builds execution plans, and decides whether to short-circuit to `response_builder` or delegate to specialized agents.
+- `task_executor_node()` - Walks each plan, executes dependencies in order (RAG, Lark MCP, GitHub/Odoo, Playwright), and aggregates `agent_outputs`.
+- `supervisor_synthesis_node()` - Performs the sole LLM response call, merges memory, RAG, and agent outputs, and injects citations before handing off to the formatter.
+
+**Conversation Memory (`backend/agent-orchestrator/app/services/memory_service.py`, `app/services/nodes/memory_loader.py`, `memory_writer.py`, `conversation_summarizer.py`):**
+- `memory_loader_node()` - Pulls semantic + episodic slices per user, enforces privacy, and prepares `_internal_memories` for the graph.
+- `memory_writer_node()` - Extracts structured facts from each interaction, updates PostgreSQL tables, and tracks which memories informed the reply.
+- `conversation_summarizer_node()` - Auto-summarizes every six message pairs to keep context windows under control without losing history.
 
 **Document Ingestion (`backend/ingestion-service/app/tasks.py`):**
 - `ingest_document_task()` - Celery task for async processing

@@ -3,25 +3,31 @@
 ### **Module Documentation: `admin-api`**
 
 #### **Document Metadata**
-- **Document Version:** 1.1.0
-- **Last Updated Date:** October 28, 2025
+- **Document Version:** 1.2.0
+- **Last Updated Date:** November 7, 2025
 - **Current Clover Version:** 2.1.0
+- **Service Build:** 3.0.0 (FastAPI)
 
 ---
 
 #### **1. Module Overview**
-- **Purpose:** The Admin API powers the Project Clover admin console, exposing secure endpoints for identity, user lifecycle, health diagnostics, and audit reporting across the platform.
-- **Key Features:**
-  - JWT-based authentication with refresh tokens and admin-only RBAC.
-  - User provisioning, invitation, deactivation, and audit log retrieval via REST endpoints.
-  - Dashboard metrics that poll dependent services (Agent Orchestrator, Ingestion, ChromaDB, OCR) and surface latency KPIs.
-  - Comprehensive audit logging with IP, user agent, and resource metadata for every mutating call.
-- **Target Clients:** Project Clover Admin Console (React 18) and internal automation tooling.
+**Purpose:** Provide the secure backend for the Project Clover Admin Console by centralizing identity, audit, orchestration health, and administrative insights in one FastAPI surface.
+
+**Key Features:**
+- JWT-based login with refresh tokens, strict `UserRole.ADMIN` RBAC, and disabled-account enforcement (`UserStatus`).
+- `/api/v1/users`, `/api/v1/auth`, `/api/v1/audit`, and `/api/v1/dashboard` routers that cover provisioning, token refresh, audit retrieval, metrics, and service health probes.
+- `health_checks.py` async clients that fan out to Agent Orchestrator, Ingestion, ChromaDB, OCR, PostgreSQL, and Redis so dashboards show latency/error-rate telemetry.
+- Automatic audit logging middleware plus structured logging to `logs/backend/admin-api/YYYY_MM_DD_admin_api.log`.
+- `start.py` pre-flight assistant that validates dependencies, `.env`, database reachability, and the presence of at least one admin before starting Uvicorn.
+
+**Target Clients:** React 18 Admin Console, regression harnesses under `tests/`, and internal automation (CSV-driven auth tests, admin CLI scripts).
 
 ---
 
 #### **2. Dependencies**
-- **Python Libraries:** `fastapi`, `uvicorn[standard]`, `sqlalchemy`, `psycopg2-binary`, `alembic`, `python-jose[cryptography]`, `passlib[bcrypt]`, `pydantic[email]`, `pydantic-settings`, `python-dotenv`, `httpx`, `aiohttp`, `python-dateutil`, `pytz`.
+- **Python Libraries:** `fastapi`, `uvicorn[standard]`, `sqlalchemy`, `psycopg2-binary`, `alembic`, `redis`, `python-jose[cryptography]`, `passlib[bcrypt]`, `bcrypt<4.0`, `pydantic[email]`, `pydantic-settings`, `python-dotenv`, `httpx`, `aiohttp`, `python-dateutil`, `pytz`, `pytest`, `pytest-asyncio`, `pytest-cov`.
+- **Runtime Services:** PostgreSQL `project_clover` (192.168.2.70:5432), optional Redis (latency cards), Agent Orchestrator, Ingestion, ChromaDB, OCR endpoints (hit through `/dashboard` health probes).
+- **Tooling:** Python 3.11+, Git, Docker (for container deployments), PowerShell 7+ or Bash for scripts, OpenSSL/secrets CLI for key generation.
 
 ---
 
@@ -29,133 +35,129 @@
 ```text
 backend/admin-api
  |-- app/
- |   |-- __init__.py              # Package marker
- |   |-- main.py                  # FastAPI application entry point
- |   |-- config.py                # Environment-driven configuration settings
- |   |-- database.py              # SQLAlchemy engine/session lifecycle
- |   |-- dependencies.py          # Authentication dependencies and audit helpers
- |   |-- auth.py                  # JWT utilities and password helpers
- |   |-- models.py                # SQLAlchemy models aligned with clover_schema.sql
- |   |-- schemas.py               # Pydantic request/response schemas
- |   |-- routes/                  # API routers grouped by domain
- |       |-- auth.py              # Login, token refresh, password reset
- |       |-- users.py             # Admin user management endpoints
- |       |-- dashboard.py         # Metrics aggregation and service health checks
- |       |-- audit.py             # Audit log retrieval endpoints
- |-- .env.example                 # Sample environment configuration
- |-- requirements.txt             # Python dependencies lock
- |-- Dockerfile                   # Container image definition
- |-- start.py                     # Interactive quick start checks and launcher
- |-- create_admin.py              # Utility for seeding the first admin user
- |-- IMPLEMENTATION_SUMMARY.md    # Engineering notes about business rules
- |-- README.md                    # Module documentation (this file)
+ |   |-- __init__.py           # Logging bootstrap + package metadata
+ |   |-- main.py               # FastAPI app, lifespan hooks, middleware
+ |   |-- config.py             # Pydantic settings and helper properties
+ |   |-- database.py           # SQLAlchemy engine/session helpers
+ |   |-- dependencies.py       # JWT dependencies + audit middleware
+ |   |-- auth.py               # Token encode/decode helpers
+ |   |-- health_checks.py      # Redis/PostgreSQL async probes
+ |   |-- models.py             # SQLAlchemy models (User, Conversation, etc.)
+ |   |-- schemas.py            # Pydantic models returned to clients
+ |   |-- routes/
+ |       |-- __init__.py       # Aggregates the versioned API router
+ |       |-- auth.py           # Login, refresh, password reset hooks
+ |       |-- users.py          # Admin lifecycle endpoints
+ |       |-- dashboard.py      # Metrics aggregations + service health
+ |       |-- audit.py          # Audit log filters and pagination
+ |-- tests/
+ |   |-- test_auth.py          # pytest suite w/ CSV-driven cases
+ |   |-- conftest.py           # Fixtures (db session, token helpers)
+ |   |-- auth_test_cases.csv   # Source-of-truth scenarios
+ |   |-- csv_updater.py        # Utility to sync CSV fixtures
+ |   |-- README.md             # QA-specific handbook
+ |-- QUICKSTART.md             # Hands-on startup guide (new)
+ |-- start.py                  # Interactive setup + launch assistant
+ |-- create_admin.py           # CLI to seed/rotate admin users
+ |-- run_auth_tests.ps1        # Convenience wrapper for regression runs
+ |-- requirements.txt          # Dependency specification
+ |-- Dockerfile                # Container image definition
+ |-- .env.example              # Sample configuration
 ```
 
 ---
 
 #### **4. Data Flow & Architecture**
-- **Core Models:** `User` (RBAC accounts with Lark attributes), `Conversation` and `Message` (chat audit trail), `TestRun` (Playwright executions), `DocumentIngestJob` (knowledge base ingestion status), `APIKey` (credential vault), and `AuditLog` (admin activity tracking).
-- **User Interaction Flow:** Admins authenticate via `/api/v1/auth/login`, receive JWT access/refresh tokens, then manage users, monitor health dashboards, and inspect audit logs through protected endpoints. Each mutating request records an audit entry that can be queried under `/api/v1/audit`.
+- **Core Models:** `User` (RBAC accounts), `Conversation` + `Message` (chat telemetry), `TestRun` (Playwright/QA runs), `DocumentIngestJob` (knowledge base ingestion states), `APIKey` (service auth), and `AuditLog` (immutable activity trail). `ActiveConversation`, `RecentTestRun`, and `DocumentIngestionStatus` provide read-optimized projections.
+- **User Interaction Flow:** (1) Admin hits `/api/v1/auth/login`, obtains access + refresh tokens, (2) performs CRUD via `/api/v1/users` or fetches `/api/v1/dashboard/**`, (3) each mutating call logs via `AuditLogMiddleware`, (4) dashboards concurrently query PostgreSQL metrics and remote services via `httpx`, (5) responses serialize via `schemas.py` before reaching the console.
 - **Data Logic Diagram:**
 ```mermaid
 graph TD
-    A[Admin Console / CLI] -->|POST /api/v1/auth/login| B(Auth Router)
-    B -->|Verify credentials| C[(PostgreSQL)]
-    B -->|Issue JWT tokens| A
-    A -->|CRUD /api/v1/users| D(User Router)
-    D --> C
-    A -->|GET /api/v1/dashboard/*| E(Dashboard Router)
-    E -->|Health probes| F[Agent & Ingestion Services]
-    E --> C
-    A -->|GET /api/v1/audit| G(Audit Router)
-    G --> C
+    UI[Admin Console / CLI] -->|POST /auth/login| AUTH[Auth Router]
+    AUTH -->|Verify credentials| DB[(PostgreSQL)]
+    AUTH -->|JWT access + refresh| UI
+    UI -->|/users, /audit| CORE[Users & Audit Routers]
+    CORE --> DB
+    UI -->|/dashboard/**| DASH[Dashboard Router]
+    DASH --> METRICS[health_checks.py]
+    METRICS -->|redis ping| REDIS[(Redis)]
+    METRICS -->|httpx probes| EXT[Agent/Chroma/OCR]
     subgraph Middleware
-        H[AuditLogMiddleware] --> C
+        AUDIT[AuditLogMiddleware] --> DB
     end
 ```
 
 ---
 
 #### **5. Security & Access Control**
-- **Access Control:** JWT-based authentication enforced by `HTTPBearer` with `get_current_user` and `get_current_admin_user` dependencies; only `UserRole.ADMIN` may invoke management endpoints.
-- **Public vs. Authenticated Access:** `/health`, `/` root, and OpenAPI docs (when `DEBUG=True`) are unauthenticated; all `/api/v1/**` routes require a valid access token with active status.
-- **Audit Coverage:** Mutating operations automatically persist audit records including actor, resource, IP, and user agent; manual logging helpers are available for custom events.
+- `HTTPBearer` + `get_current_user` decode/validate JWTs, ensure token type `access`, and reject disabled/suspended users.
+- `get_current_admin_user` gates every admin router; only `UserRole.ADMIN` may mutate records, while read-only telemetry uses optional auth dependencies.
+- Access windows follow config defaults: access tokens expire after 60 minutes, refresh tokens after 7 days; rotation requires `JWT_SECRET_KEY` parity between issuers and verifiers.
+- `AuditLogMiddleware.log_request` records actor, action, IP, user agent, and resource metadata for all mutating endpoints except whitelisted ones (login/refresh/docs).
+- Logging funnels to both stdout and `logs/backend/admin-api/` daily files, enabling SIEM ingestion with minimal extra configuration.
+- Optional rate limiting toggles via `RATE_LIMIT_ENABLED`/`ADMIN_RATE_LIMIT`, complementing gateway-level throttles.
 
 ---
 
 #### **6. Configuration & Setup**
-1. **Prerequisites:** Python 3.11+, access to PostgreSQL `project_clover` database at `192.168.2.70:5432`, and network reachability to dependent services for health checks.
-2. **Install Dependencies:**
+1. **Clone & Environment**
    ```bash
-   cd backend/admin-api
+   git clone git@github.com:project-clover/project_clover.git
+   cd project_clover/backend/admin-api
    python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+   source .venv/bin/activate  # Windows: .venv\Scripts\activate
    pip install -r requirements.txt
    ```
-3. **Configure Environment:**
-   ```bash
-   cp .env.example .env
-   # Update JWT_SECRET_KEY and override database credentials for your environment
-   ```
-4. **Verify Connectivity:**
-   ```bash
-   python -c "from app.database import init_db; init_db()"
-   ```
-5. **Create Initial Admin (if none exists):**
-   ```bash
-   python create_admin.py
-   ```
-6. **Run the API in Development:**
-   ```bash
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 7010
-   # or use the interactive helper
-   python start.py
-   ```
-7. **Optional Docker Build:**
-   ```bash
-   docker build -t project-clover-admin-api .
-   docker run --env-file .env -p 7010:7010 project-clover-admin-api
-   ```
+2. **Configure `.env`:** Copy `.env.example`, set `ENV`, `DEBUG`, `DATABASE_*`, `JWT_SECRET_KEY`, `CORS_ORIGINS`, and external service URLs. Use `python -c "import secrets; print(secrets.token_urlsafe(32))"` for secrets.
+3. **Validate Connectivity:** `python -c "from app.database import init_db; init_db()"` ensures PostgreSQL credentials are correct.
+4. **Seed Admin Users:** `python create_admin.py` prompts for name/email/password and stores a hashed credential in PostgreSQL.
+5. **Start the Service:** Prefer `python start.py` (runs requirements/.env/DB/admin checks) or run `uvicorn app.main:app --reload --host 0.0.0.0 --port 7010`.
+6. **Container Option:** `docker build -t project-clover-admin-api .` then `docker run --env-file .env -p 7010:7010 project-clover-admin-api`. Mount logs or use a sidecar to ship them.
+7. **Need a walkthrough?** Follow `backend/admin-api/QUICKSTART.md` for screenshots, PowerShell commands, and troubleshooting tips.
 
 ---
 
 #### **7. Security & Best Practices**
-- Rotate `JWT_SECRET_KEY` per environment and store secrets in a vault (e.g., AWS Secrets Manager).
-- Force HTTPS/TLS termination and set `DEBUG=False` in staging and production.
-- Apply network policies so only trusted subnets reach the database on `192.168.2.70`.
-- Monitor rate limiting via `RATE_LIMIT_ENABLED` and upstream ingress controllers.
-- Review audit logs regularly and archive them according to compliance requirements.
-- Keep dependencies patched; rerun `pip install -r requirements.txt --upgrade` during maintenance windows.
+- Rotate `JWT_SECRET_KEY`, database credentials, and API keys per environment; never keep defaults from `.env.example`.
+- Force TLS termination at the ingress layer and keep `DEBUG=False` + docs disabled outside local development.
+- Limit PostgreSQL/Redis access to admin subnets and enable auditing on both services for parity with API logs.
+- Review `/api/v1/audit` exports regularly, archive logs to immutable storage, and alert on suspicious actions (mass deactivations, token failures).
+- Keep dependencies patched (`pip install -r requirements.txt --upgrade`) and rerun `pytest` + `run_auth_tests.ps1` before deploying.
+- Enable infrastructure rate limiting and WAF rules to backstop API-level throttles.
 
 ---
 
 #### **8. Testing Strategy**
-- **Unit Tests:** Build pytest suites targeting utility modules (`auth`, `dependencies`) with database fixtures.
-- **API Tests:** Use `httpx.AsyncClient` or `pytest-asyncio` to validate authentication flows and RBAC on `/api/v1/users`, `/api/v1/dashboard`, and `/api/v1/audit`.
-- **Manual Verification:** Exercise the interactive documentation at `/docs`, confirm health endpoints, and validate token refresh using HTTPie or curl scripts.
-- **Smoke Tests:** After deployment, call `/health`, `/api/v1/dashboard/metrics/summary`, and a user CRUD endpoint to verify database access.
+- **Unit & Utility Tests:** Extend `tests/test_auth.py` with fixtures in `conftest.py` for token helpers, hashing, and validation logic; run `pytest -k auth --maxfail=1`.
+- **CSV-driven Regression:** `tests/auth_test_cases.csv` + `csv_updater.py` keep login/refresh edge cases synchronized; `pwsh .\run_auth_tests.ps1` exercises all rows.
+- **Integration/API Tests:** Use `pytest-asyncio` + `httpx.AsyncClient` to hit `/api/v1/users`, `/api/v1/dashboard/**`, and `/api/v1/audit` with seeded data.
+- **Manual Verification:** Visit `/docs` (only with `DEBUG=True`), inspect `/health`, and test dashboard cards after toggling downstream service availability.
+- **Coverage Reporting:** `pytest --cov=app --cov-report=term-missing` ensures new modules (health checks, middleware) remain covered.
 
 ---
 
 #### **9. Deployment & Configuration**
-- Package the service with the provided `Dockerfile` and run behind an API gateway (NGINX/Traefik) that handles TLS, logging, and rate limiting.
-- Load environment configuration via `.env` or platform-specific secrets injection, overriding database host/user/password per environment.
-- Ensure the PostgreSQL schema (`clover_schema.sql`) is provisioned before the first deployment; no runtime migrations are bundled.
-- Integrate container logging with centralized observability (e.g., CloudWatch, ELK) and expose Prometheus scraping via a sidecar if required.
+- Base image (Python slim) builds via `Dockerfile`; set `APP_VERSION` and env vars at runtime using secrets managers (e.g., Azure Key Vault, AWS Secrets Manager).
+- Configure logging mounts or ship to CloudWatch/ELK; files land under `logs/backend/admin-api/` by default.
+- Run behind an API gateway that adds TLS, mTLS (if needed), and HTTP rate limiting; expose only `/health` publicly.
+- Ensure the `project_clover` schema (see root `clover_schema.sql`) is loaded; Alembic is available for future migrations but not yet required.
+- Horizontal scaling is stateless once JWT secrets and database connections are shared; rely on Postgres pool settings in `config.py`.
 
 ---
 
 #### **10. Extensibility Ideas**
-- Introduce fine-grained RBAC (e.g., auditor role with read-only access) and scoped API keys.
-- Surface Prometheus metrics and alerts for health checks and token issuance rates.
-- Add asynchronous tasks to retry failed document ingestion jobs directly from the admin console.
+- Introduce scoped API keys + service accounts (non-human) leveraging the existing `APIKey` model.
+- Add observer/auditor roles with read-only `/audit` and `/dashboard` access plus better pagination filters.
+- Emit Prometheus metrics for login attempts, downstream latency, and audit volume to align with platform monitoring.
+- Integrate webhook or Slack notifications for high-risk audit events (bulk deactivation, repeated failed logins).
 
 ---
 
 #### **11. Changelog**
-| Version | Date       | Author                | Notes                               |
-| ------- | ---------- | --------------------- | ----------------------------------- |
-| 1.0.0   | 2025-10-26 | Jomar Talambayan      | README realigned to documentation SOP.|
+| Version | Date       | Author                    | Notes                                                |
+| ------- | ---------- | ------------------------- | ---------------------------------------------------- |
+| 1.2.0   | 2025-11-07 | Project Clover Docs Team  | README refreshed per SOP; added standalone QUICKSTART |
+| 1.0.0   | 2025-10-26 | Jomar Talambayan          | README realigned to documentation SOP.               |
 
 ---
 
@@ -165,7 +167,7 @@ Internal use only - Project Clover by Research & Development.
 ---
 
 #### **13. Quick Start**
-1. Clone the Project Clover repository and switch to `backend/admin-api`.
-2. Create a virtual environment, install requirements, and copy `.env.example` to `.env`.
-3. Generate a secure `JWT_SECRET_KEY`, confirm database connectivity, and seed an admin account with `python create_admin.py`.
-4. Launch the API via `uvicorn app.main:app --reload --port 7010` and sign in through the Admin Console to verify token issuance, dashboard metrics, and audit logging.
+1. Work through `backend/admin-api/QUICKSTART.md` for prerequisites, `.env` setup, and smoke tests.
+2. Run `python start.py` to validate dependencies, DB connectivity, and admin accounts before launching.
+3. Use `uvicorn app.main:app --reload --port 7010` for local dev or `docker run --env-file .env -p 7010:7010 project-clover-admin-api` for container smoke tests.
+4. Confirm `/health`, `/api/v1/auth/login`, and `/api/v1/dashboard/overview` respond as expected prior to handing off to QA.

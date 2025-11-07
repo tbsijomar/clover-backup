@@ -3,7 +3,7 @@
  * Contains navigation links to different sections
  */
 
-import { LayoutDashboard, Users, Activity, Database, Search } from "lucide-react";
+import { LayoutDashboard, Users, Activity, Database, Search, MessageSquare } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { CloverLogo } from "@/components/branding/CloverLogo";
@@ -39,6 +39,12 @@ const navItems: NavItem[] = [
     href: "/query-test",
     icon: Search,
     description: "Test hybrid search",
+  },
+  {
+    title: "Agent Chat",
+    href: "/agent-chat",
+    icon: MessageSquare,
+    description: "Chat with agent",
   },
   {
     title: "Users",
