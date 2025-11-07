@@ -30,6 +30,9 @@ langchain-text-splitters==0.3.10
 langchain-community==0.3.29
 tiktoken
 
+# GitHub Repository Ingestion
+gitingest>=0.1.0
+
 # Query Service Dependencies
 rank-bm25>=0.2.2
 requests>=2.32.2

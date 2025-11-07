@@ -8,15 +8,12 @@ import { Upload, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { knowledgeBaseApi } from "@/lib/api";
 import { toast } from "sonner";
-import type { 
-  SystemType, 
-  ModuleType, 
-  DocumentMetadata, 
-  FileStatus 
+import type {
+  DocumentMetadata,
+  FileStatus
 } from "@/lib/types";
 
 interface DocumentUploadProps {
@@ -42,12 +39,7 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Metadata state
-  const [collectionName, setCollectionName] = useState("clover_docs");
-  const [system, setSystem] = useState<SystemType>("PeopleNaveeX");
-  const [customSystem, setCustomSystem] = useState("");
-  const [module, setModule] = useState<ModuleType>("Custom");
-  const [customModule, setCustomModule] = useState("");
-  const [version, setVersion] = useState("");
+  const [collectionName, setCollectionName] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
 
@@ -118,10 +110,16 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
   };
 
   const addTag = () => {
-    if (tagInput.trim() && !tags.includes(tagInput.trim())) {
-      setTags([...tags, tagInput.trim()]);
-      setTagInput("");
+    if (!tagInput.trim()) {
+      toast.error("Please enter a tag");
+      return;
     }
+    if (tags.includes(tagInput.trim())) {
+      toast.warning("This tag has already been added");
+      return;
+    }
+    setTags([...tags, tagInput.trim()]);
+    setTagInput("");
   };
 
   const removeTag = (tag: string) => {
@@ -134,14 +132,12 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
       return;
     }
 
-    setIsUploading(true);
+    if (!collectionName.trim()) {
+      toast.error("Please enter a collection name");
+      return;
+    }
 
-    console.log(`Uploading ${files.length} files to collection ${collectionName} with metadata: ${JSON.stringify({
-      system: (system === "Custom" && customSystem ? customSystem : system),
-      module: (module === "Custom" && customModule ? customModule : module),
-      version: version || undefined,
-      tags: tags.length > 0 ? tags : undefined,
-    })}`);
+    setIsUploading(true);
 
     try {
       // Step 1: Upload files
@@ -176,9 +172,6 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
 
       // Step 2: Start ingestion for each job
       const metadata: DocumentMetadata = {
-        system: (system === "Custom" && customSystem ? customSystem : system) as SystemType,
-        module: (module === "Custom" && customModule ? customModule : module) as ModuleType,
-        version: version || undefined,
         tags: tags.length > 0 ? tags : undefined,
       };
 
@@ -209,81 +202,18 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
   return (
     <div className="space-y-6">
       {/* Metadata Configuration */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="collection">Collection Name</Label>
+          <Label htmlFor="collection">Collection Name *</Label>
           <Input
             id="collection"
             value={collectionName}
             onChange={(e) => setCollectionName(e.target.value)}
-            placeholder="clover_docs"
+            placeholder="pnx_collection"
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="system">System</Label>
-          <div className="flex gap-2">
-            <Select value={system} onValueChange={(v) => setSystem(v as SystemType)}>
-              <SelectTrigger className={system === "Custom" ? "shrink-0 w-[140px]" : ""}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PeopleNaveeX">PeopleNaveeX</SelectItem>
-                <SelectItem value="SAP B1">SAP B1</SelectItem>
-                <SelectItem value="Custom">Custom</SelectItem>
-              </SelectContent>
-            </Select>
-            {system === "Custom" && (
-              <Input
-                id="customSystem"
-                value={customSystem}
-                onChange={(e) => setCustomSystem(e.target.value)}
-                placeholder="Enter custom system name"
-                className="flex-1"
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="module">Module</Label>
-          <div className="flex gap-2">
-            <Select value={module} onValueChange={(v) => setModule(v as ModuleType)}>
-              <SelectTrigger className={module === "Custom" ? "shrink-0 w-[140px]" : ""}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Payroll">Payroll</SelectItem>
-                <SelectItem value="GL">GL</SelectItem>
-                <SelectItem value="AR">AR</SelectItem>
-                <SelectItem value="AP">AP</SelectItem>
-                <SelectItem value="HR">HR</SelectItem>
-                <SelectItem value="Custom">Custom</SelectItem>
-              </SelectContent>
-            </Select>
-            {module === "Custom" && (
-              <Input
-                id="customModule"
-                value={customModule}
-                onChange={(e) => setCustomModule(e.target.value)}
-                placeholder="Enter custom module name"
-                className="flex-1"
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="version">Version</Label>
-          <Input
-            id="version"
-            value={version}
-            onChange={(e) => setVersion(e.target.value)}
-            placeholder="e.g., 17.8.6.47"
-          />
-        </div>
-
-        <div className="col-span-full space-y-2">
           <Label htmlFor="tags">Tags</Label>
           <div className="flex gap-2">
             <Input

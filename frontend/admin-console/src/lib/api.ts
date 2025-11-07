@@ -791,5 +791,17 @@ export const knowledgeBaseApi = {
       }),
     });
   },
+
+  /**
+   * Ingest GitHub repository
+   */
+  async ingestGitHubRepository(
+    request: import("./types").GitHubIngestionRequest
+  ): Promise<import("./types").GitHubIngestionResponse> {
+    return ingestionRequest<import("./types").GitHubIngestionResponse>("/ingest/github", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  },
 };
 

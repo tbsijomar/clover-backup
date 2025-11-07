@@ -19,7 +19,7 @@ class DocIngestJob(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     filename = Column(String(255), nullable=False)
     file_size_bytes = Column(Integer, nullable=True)
-    format = Column(String(10), nullable=True)  # 'pdf', 'docx', 'pptx', 'md'
+    format = Column(String(50), nullable=True)  # 'pdf', 'docx', 'pptx', 'md', 'github_repository'
     _metadata = Column(JSONB, nullable=True)  # {system, module, version, tags}
     status = Column(String(20), default="pending", nullable=False)
     chunks_total = Column(Integer, nullable=True)

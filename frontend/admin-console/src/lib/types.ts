@@ -235,15 +235,12 @@ export const ModuleType = {
   AR: "AR",
   AP: "AP",
   HR: "HR",
-  CUSTOM: "Custom",
+  CUSTOM: "Custom"
 } as const;
 
 export type ModuleType = (typeof ModuleType)[keyof typeof ModuleType];
 
 export interface DocumentMetadata {
-  system?: SystemType;
-  module?: ModuleType;
-  version?: string;
   tags?: string[];
 }
 
@@ -307,6 +304,30 @@ export interface CollectionStats {
   collection_name: string;
   document_count: number;
   metadata: Record<string, unknown>;
+}
+
+// ==================== GitHub Ingestion Types ====================
+
+export interface GitHubIngestionRequest {
+  repo_url: string;
+  collection_name: string;
+  exclude_patterns?: string[];
+  include_patterns?: string[];
+  branch?: string;
+  max_file_size?: number;
+  metadata_tags?: string[];
+  user_role?: string;
+}
+
+export interface GitHubIngestionResponse {
+  job_id: string;
+  repo_url: string;
+  status: FileStatus;
+  message: string;
+  repository_name?: string;
+  files_analyzed?: number;
+  chunks_created?: number;
+  documents_stored?: number;
 }
 
 // ==================== Context Types ====================

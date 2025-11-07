@@ -80,3 +80,46 @@ async def get_current_admin_user(
         )
 
     return {"email": email, "role": role}
+
+
+async def verify_bot_secret(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> bool:
+    """
+    Verify the bot API secret for service-to-service communication.
+    
+    This allows the agent-orchestrator to query documents without admin user auth.
+    The bot uses a shared secret configured in both services.
+    
+    Returns:
+        True if authenticated
+        
+    Raises:
+        HTTPException: If authentication fails
+    """
+    if not settings.BOT_API_SECRET:
+        logger.error("BOT_API_SECRET is not configured")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Bot authentication not configured",
+        )
+    
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Bot authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    token = credentials.credentials
+    
+    if token != settings.BOT_API_SECRET:
+        logger.warning("Invalid bot API secret provided")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid bot credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    logger.info("Bot authenticated successfully")
+    return True

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Project Clover - Admin API"
     APP_AUTHOR: str = "Jomar Talambayan | R&D Department"
-    APP_VERSION: str = "2.2.0"
+    APP_VERSION: str = "3.0.0"
     ENV: str = "development"
     DEBUG: bool = True
     API_PREFIX: str = "/api/v1"

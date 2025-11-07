@@ -16,6 +16,7 @@ import { UserManagementPage } from "@/pages/UserManagementPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import KnowledgeBasePage from "@/pages/KnowledgeBasePage";
 import QueryTestPage from "@/pages/QueryTestPage";
+import AgentChatPage from "@/pages/AgentChatPage";
 
 function App() {
   return (
@@ -93,6 +94,16 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <ProfilePage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/agent-chat"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <AgentChatPage />
                 </Layout>
               </ProtectedRoute>
             }

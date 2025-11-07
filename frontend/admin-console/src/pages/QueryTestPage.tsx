@@ -113,7 +113,7 @@ export default function QueryTestPage() {
                 disabled={loading}
               >
                 <option value="clover_docs">Clover Docs (v2)</option>
-                <option value="pn_docs_v1">PeopleNaveeX (v1)</option>
+                <option value="pnx_collection">PeopleNaveeX (v1)</option>
                 <option value="sap_docs_v1">SAP (v1)</option>
               </select>
             </div>

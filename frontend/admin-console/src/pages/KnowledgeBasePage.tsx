@@ -8,7 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DocumentUpload } from "@/components/knowledgebase/DocumentUpload";
 import { DocumentList } from "@/components/knowledgebase/DocumentList";
-import { Database, Upload } from "lucide-react";
+import { GitHubIngestion } from "@/components/knowledgebase/GitHubIngestion";
+import { Database, Upload, GitBranch } from "lucide-react";
 
 export default function KnowledgeBasePage() {
   const [activeTab, setActiveTab] = useState<string>("upload");
@@ -32,10 +33,14 @@ export default function KnowledgeBasePage() {
 
       {/* Main Content */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
+        <TabsList className="grid w-full max-w-2xl grid-cols-3">
           <TabsTrigger value="upload" className="gap-2">
             <Upload className="h-4 w-4" />
             Upload Documents
+          </TabsTrigger>
+          <TabsTrigger value="github" className="gap-2">
+            <GitBranch className="h-4 w-4" />
+            GitHub Repos
           </TabsTrigger>
           <TabsTrigger value="manage" className="gap-2">
             <Database className="h-4 w-4" />
@@ -55,6 +60,10 @@ export default function KnowledgeBasePage() {
               <DocumentUpload onUploadSuccess={handleUploadSuccess} />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="github" className="space-y-4">
+          <GitHubIngestion onIngestionSuccess={handleUploadSuccess} />
         </TabsContent>
 
         <TabsContent value="manage" className="space-y-4">
