@@ -1,0 +1,51 @@
+[Unit]
+Description=Project Clover Admin API Service
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
+Documentation=https://github.com/your-org/project-clover
+
+[Service]
+Type=notify
+User=clover_admin
+Group=clover_admin
+WorkingDirectory=/home/clover_admin/clover_app/backend/admin-api
+
+# Environment
+Environment="PATH=/home/clover_admin/clover_app/backend/admin-api/aa_venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+EnvironmentFile=/home/clover_admin/clover_app/backend/admin-api/.env
+
+# Gunicorn command
+ExecStart=/home/clover_admin/clover_app/backend/admin-api/aa_venv/bin/gunicorn \
+    -c /home/clover_admin/clover_app/backend/admin-api/gunicorn.conf.py \
+    app.main:app
+
+# Restart policy
+Restart=always
+RestartSec=5
+StartLimitInterval=60
+StartLimitBurst=3
+
+# Performance tuning
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/log/clover /var/run/clover /home/clover_admin/clover_app/logs
+
+# Resource limits
+LimitNOFILE=65535
+LimitNPROC=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=clover-admin-api
+
+[Install]
+WantedBy=multi-user.target

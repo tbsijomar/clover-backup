@@ -2,7 +2,6 @@
 Per-User Lark MCP Client Manager
 Manages individual MCP client instances for each authenticated user
 """
-import json
 import logging
 from typing import Any, Dict, List, Optional
 from mcp import ClientSession, StdioServerParameters

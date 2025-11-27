@@ -1,0 +1,1080 @@
+{
+  "__init__.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 4,
+    "total_functions": 0,
+    "total_classes": 0
+  },
+  "models.py": {
+    "unused_imports": [
+      [
+        "Optional",
+        5,
+        "from typing"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 18,
+    "total_functions": 0,
+    "total_classes": 9
+  },
+  "database.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "set_sqlite_pragma",
+        31
+      ],
+      [
+        "init_db",
+        39
+      ],
+      [
+        "close_db",
+        49
+      ],
+      [
+        "get_db",
+        58
+      ],
+      [
+        "get_db_context",
+        75
+      ]
+    ],
+    "todos": [],
+    "total_imports": 10,
+    "total_functions": 5,
+    "total_classes": 0
+  },
+  "config.py": {
+    "unused_imports": [
+      [
+        "os",
+        4,
+        "import"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 5,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "main.py": {
+    "unused_imports": [
+      [
+        "sys",
+        6,
+        "import"
+      ],
+      [
+        "get_agent_app",
+        20,
+        "from app.services.agent_graph"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 20,
+    "total_functions": 5,
+    "total_classes": 0
+  },
+  "services/memory_service.py": {
+    "unused_imports": [
+      [
+        "json",
+        5,
+        "import"
+      ],
+      [
+        "or_",
+        12,
+        "from sqlalchemy"
+      ],
+      [
+        "func",
+        12,
+        "from sqlalchemy"
+      ],
+      [
+        "get_prompt",
+        16,
+        "from prompt_loader"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "get_memory_service",
+        500
+      ]
+    ],
+    "todos": [],
+    "total_imports": 21,
+    "total_functions": 1,
+    "total_classes": 1
+  },
+  "services/redis_store.py": {
+    "unused_imports": [
+      [
+        "timedelta",
+        8,
+        "from datetime"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 9,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/data_models.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 6,
+    "total_functions": 0,
+    "total_classes": 6
+  },
+  "services/agent_state.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 9,
+    "total_functions": 0,
+    "total_classes": 3
+  },
+  "services/mcp_client.py": {
+    "unused_imports": [
+      [
+        "asyncio",
+        10,
+        "import"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 11,
+    "total_functions": 0,
+    "total_classes": 2
+  },
+  "services/prompt_loader.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "clear_prompts_cache",
+        69
+      ],
+      [
+        "get_prompt",
+        116
+      ]
+    ],
+    "todos": [],
+    "total_imports": 5,
+    "total_functions": 4,
+    "total_classes": 0
+  },
+  "services/redis_checkpointer.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 16,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/conversation_summarization_service.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "summarize_and_save_to_postgres",
+        67
+      ]
+    ],
+    "todos": [],
+    "total_imports": 10,
+    "total_functions": 2,
+    "total_classes": 0
+  },
+  "services/redis_conversation_service.py": {
+    "unused_imports": [
+      [
+        "redis",
+        9,
+        "import"
+      ],
+      [
+        "asyncio",
+        11,
+        "import"
+      ],
+      [
+        "Tuple",
+        7,
+        "from typing"
+      ],
+      [
+        "timedelta",
+        8,
+        "from datetime"
+      ],
+      [
+        "LockError",
+        10,
+        "from redis.exceptions"
+      ],
+      [
+        "settings",
+        13,
+        "from app.config"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 16,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/lark_client.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 9,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/lark_auth.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 13,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/lark_card_builder.py": {
+    "unused_imports": [
+      [
+        "Optional",
+        7,
+        "from typing"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "build_authorization_card",
+        214
+      ],
+      [
+        "build_success_card",
+        248
+      ],
+      [
+        "build_user_profiling_welcome_card",
+        272
+      ],
+      [
+        "build_error_card",
+        291
+      ],
+      [
+        "build_profile_summary_card",
+        309
+      ],
+      [
+        "build_ai_generated_profile_summary_card",
+        349
+      ],
+      [
+        "build_company_selection_card",
+        377
+      ],
+      [
+        "build_role_selection_card",
+        438
+      ],
+      [
+        "build_solutions_selection_card",
+        540
+      ],
+      [
+        "build_client_handling_question_card",
+        634
+      ],
+      [
+        "build_client_list_input_card",
+        702
+      ],
+      [
+        "build_profile_confirmation_card",
+        762
+      ],
+      [
+        "build_profile_complete_card",
+        826
+      ]
+    ],
+    "todos": [],
+    "total_imports": 5,
+    "total_functions": 13,
+    "total_classes": 1
+  },
+  "services/lark_base_service.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 10,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/ingestion_client.py": {
+    "unused_imports": [],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 10,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/conversation_service.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "get_conversation_service",
+        293
+      ]
+    ],
+    "todos": [],
+    "total_imports": 12,
+    "total_functions": 1,
+    "total_classes": 1
+  },
+  "services/utils.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "visualize_graph",
+        10
+      ]
+    ],
+    "todos": [],
+    "total_imports": 4,
+    "total_functions": 1,
+    "total_classes": 0
+  },
+  "services/lark_mcp_client.py": {
+    "unused_imports": [
+      [
+        "asyncio",
+        7,
+        "import"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "get_lark_mcp_client",
+        522
+      ],
+      [
+        "close_lark_mcp_client",
+        533
+      ]
+    ],
+    "todos": [],
+    "total_imports": 14,
+    "total_functions": 2,
+    "total_classes": 1
+  },
+  "services/profile_service.py": {
+    "unused_imports": [
+      [
+        "Session",
+        8,
+        "from sqlalchemy.orm"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 9,
+    "total_functions": 0,
+    "total_classes": 1
+  },
+  "services/agent_graph.py": {
+    "unused_imports": [
+      [
+        "UUID",
+        7,
+        "from uuid"
+      ],
+      [
+        "Literal",
+        8,
+        "from typing"
+      ],
+      [
+        "Union",
+        8,
+        "from typing"
+      ],
+      [
+        "settings",
+        16,
+        "from app.config"
+      ],
+      [
+        "visualize_graph",
+        17,
+        "from app.services.utils"
+      ],
+      [
+        "parse_intent_node",
+        20,
+        "from app.services.nodes"
+      ],
+      [
+        "rag_retriever_node",
+        20,
+        "from app.services.nodes"
+      ],
+      [
+        "conversation_summarizer_node",
+        20,
+        "from app.services.nodes"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "get_agent_app",
+        148
+      ],
+      [
+        "stream_message",
+        510
+      ]
+    ],
+    "todos": [],
+    "total_imports": 36,
+    "total_functions": 7,
+    "total_classes": 0
+  },
+  "services/lark_mcp_user_client.py": {
+    "unused_imports": [
+      [
+        "json",
+        5,
+        "import"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "get_user_mcp_client",
+        325
+      ]
+    ],
+    "todos": [
+      [
+        250,
+        "# TODO: Implement token refresh logic"
+      ]
+    ],
+    "total_imports": 16,
+    "total_functions": 1,
+    "total_classes": 2
+  },
+  "services/nodes/__init__.py": {
+    "unused_imports": [
+      [
+        "admin_router_node",
+        7,
+        "from app.services.nodes.admin_router"
+      ],
+      [
+        "route_from_admin_router",
+        7,
+        "from app.services.nodes.admin_router"
+      ],
+      [
+        "memory_loader_node",
+        8,
+        "from app.services.nodes.memory_loader"
+      ],
+      [
+        "memory_writer_node",
+        9,
+        "from app.services.nodes.memory_writer"
+      ],
+      [
+        "profile_checker_node_sync",
+        12,
+        "from app.services.nodes.profile_checker"
+      ],
+      [
+        "should_profile_user",
+        12,
+        "from app.services.nodes.profile_checker"
+      ],
+      [
+        "user_profiling_updated_node",
+        13,
+        "from app.services.nodes.user_profiling_updated"
+      ],
+      [
+        "supervisor_agent_node_simplified",
+        16,
+        "from app.services.nodes.supervisor_agent_simplified"
+      ],
+      [
+        "route_from_supervisor_simplified",
+        16,
+        "from app.services.nodes.supervisor_agent_simplified"
+      ],
+      [
+        "rag_retriever_node",
+        22,
+        "from app.services.nodes.rag_retriever"
+      ],
+      [
+        "lark_mcp_node",
+        23,
+        "from app.services.nodes.lark_mcp_node"
+      ],
+      [
+        "odoo_agent_node",
+        24,
+        "from app.services.nodes.odoo_agent"
+      ],
+      [
+        "response_builder_node",
+        27,
+        "from app.services.nodes.response_builder"
+      ],
+      [
+        "conversation_summarizer_node",
+        28,
+        "from app.services.nodes.conversation_summarizer"
+      ],
+      [
+        "parse_intent_node",
+        32,
+        "from app.services.nodes.intent_parser"
+      ]
+    ],
+    "unused_functions": [],
+    "todos": [],
+    "total_imports": 15,
+    "total_functions": 0,
+    "total_classes": 0
+  },
+  "services/nodes/conversation_summarizer.py": {
+    "unused_imports": [
+      [
+        "HumanMessage",
+        11,
+        "from langchain_core.messages"
+      ],
+      [
+        "ChatPromptTemplate",
+        12,
+        "from langchain_core.prompts"
+      ],
+      [
+        "get_db_context",
+        18,
+        "from app.database"
+      ],
+      [
+        "Conversation",
+        19,
+        "from app.models"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "conversation_summarizer_node",
+        24
+      ]
+    ],
+    "todos": [],
+    "total_imports": 17,
+    "total_functions": 4,
+    "total_classes": 0
+  },
+  "services/nodes/profile_checker.py": {
+    "unused_imports": [
+      [
+        "UserProfile",
+        10,
+        "from app.services.data_models"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "profile_checker_node_sync",
+        232
+      ],
+      [
+        "should_profile_user",
+        250
+      ]
+    ],
+    "todos": [],
+    "total_imports": 13,
+    "total_functions": 3,
+    "total_classes": 0
+  },
+  "services/nodes/memory_writer.py": {
+    "unused_imports": [
+      [
+        "Dict",
+        7,
+        "from typing"
+      ],
+      [
+        "Any",
+        7,
+        "from typing"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "memory_writer_node",
+        21
+      ]
+    ],
+    "todos": [
+      [
+        166,
+        "user_feedback=\"none\",  # TODO: Integrate feedback mechanism"
+      ],
+      [
+        277,
+        "user_feedback=\"positive\",  # TODO: Integrate feedback"
+      ],
+      [
+        323,
+        "embedding=None  # TODO: Generate embeddings in future"
+      ]
+    ],
+    "total_imports": 13,
+    "total_functions": 3,
+    "total_classes": 0
+  },
+  "services/nodes/rag_retriever.py": {
+    "unused_imports": [
+      [
+        "asyncio",
+        317,
+        "import"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "build_rag_context",
+        237
+      ],
+      [
+        "get_profile_context_for_llm",
+        281
+      ],
+      [
+        "test_rag_retriever",
+        319
+      ]
+    ],
+    "todos": [],
+    "total_imports": 10,
+    "total_functions": 7,
+    "total_classes": 0
+  },
+  "services/nodes/odoo_agent.py": {
+    "unused_imports": [
+      [
+        "ChatOpenAI",
+        8,
+        "from langchain_openai"
+      ],
+      [
+        "SystemMessage",
+        9,
+        "from langchain_core.messages"
+      ],
+      [
+        "HumanMessage",
+        9,
+        "from langchain_core.messages"
+      ],
+      [
+        "settings",
+        11,
+        "from app.config"
+      ],
+      [
+        "get_prompt",
+        13,
+        "from app.services.prompt_loader"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "odoo_agent_node",
+        25
+      ],
+      [
+        "format_odoo_response",
+        302
+      ]
+    ],
+    "todos": [
+      [
+        286,
+        "# TODO: Implement actual GitHub MCP integration"
+      ]
+    ],
+    "total_imports": 11,
+    "total_functions": 6,
+    "total_classes": 0
+  },
+  "services/nodes/supervisor_agent_simplified.py": {
+    "unused_imports": [
+      [
+        "json",
+        6,
+        "import"
+      ],
+      [
+        "redis_conversation_service",
+        15,
+        "from app.services.redis_conversation_service"
+      ],
+      [
+        "lark_mcp_client",
+        237,
+        "from app.services.lark_mcp_client"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "supervisor_agent_node_simplified",
+        489
+      ],
+      [
+        "route_from_supervisor_simplified",
+        670
+      ]
+    ],
+    "todos": [],
+    "total_imports": 16,
+    "total_functions": 9,
+    "total_classes": 2
+  },
+  "services/nodes/memory_loader.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "memory_loader_node",
+        16
+      ],
+      [
+        "build_memory_context_string",
+        166
+      ]
+    ],
+    "todos": [
+      [
+        58,
+        "# TODO: In future, use vector similarity search with query embeddings"
+      ]
+    ],
+    "total_imports": 8,
+    "total_functions": 4,
+    "total_classes": 0
+  },
+  "services/nodes/admin_router.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "admin_router_node",
+        13
+      ],
+      [
+        "route_from_admin_router",
+        50
+      ]
+    ],
+    "todos": [],
+    "total_imports": 5,
+    "total_functions": 2,
+    "total_classes": 0
+  },
+  "services/nodes/lark_mcp_node.py": {
+    "unused_imports": [
+      [
+        "json",
+        6,
+        "import"
+      ],
+      [
+        "List",
+        7,
+        "from typing"
+      ],
+      [
+        "Optional",
+        7,
+        "from typing"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "lark_mcp_node",
+        16
+      ]
+    ],
+    "todos": [],
+    "total_imports": 9,
+    "total_functions": 8,
+    "total_classes": 0
+  },
+  "services/nodes/response_builder.py": {
+    "unused_imports": [
+      [
+        "ChatOpenAI",
+        9,
+        "from langchain_openai"
+      ],
+      [
+        "SystemMessage",
+        10,
+        "from langchain_core.messages"
+      ],
+      [
+        "AIMessage",
+        10,
+        "from langchain_core.messages"
+      ],
+      [
+        "settings",
+        12,
+        "from app.config"
+      ],
+      [
+        "get_profile_context_for_llm",
+        15,
+        "from app.services.nodes.rag_retriever"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "response_builder_node",
+        135
+      ],
+      [
+        "build_system_prompt",
+        155
+      ],
+      [
+        "format_response_with_citations",
+        312
+      ]
+    ],
+    "todos": [],
+    "total_imports": 12,
+    "total_functions": 9,
+    "total_classes": 0
+  },
+  "services/nodes/user_profiling_updated.py": {
+    "unused_imports": [
+      [
+        "Any",
+        7,
+        "from typing"
+      ],
+      [
+        "UserProfile",
+        14,
+        "from app.services.data_models"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "user_profiling_updated_node",
+        525
+      ]
+    ],
+    "todos": [],
+    "total_imports": 14,
+    "total_functions": 4,
+    "total_classes": 0
+  },
+  "api/agent.py": {
+    "unused_imports": [
+      [
+        "Depends",
+        8,
+        "from fastapi"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "query_agent",
+        48
+      ],
+      [
+        "agent_health",
+        124
+      ],
+      [
+        "agent_capabilities",
+        152
+      ]
+    ],
+    "todos": [],
+    "total_imports": 13,
+    "total_functions": 3,
+    "total_classes": 3
+  },
+  "api/admin_clients.py": {
+    "unused_imports": [
+      [
+        "uuid",
+        6,
+        "import"
+      ],
+      [
+        "desc",
+        12,
+        "from sqlalchemy"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "list_clients",
+        67
+      ],
+      [
+        "get_client",
+        84
+      ],
+      [
+        "create_client",
+        103
+      ],
+      [
+        "update_client",
+        141
+      ],
+      [
+        "delete_client",
+        175
+      ],
+      [
+        "get_client_stats",
+        199
+      ],
+      [
+        "search_clients_by_name",
+        249
+      ]
+    ],
+    "todos": [
+      [
+        129,
+        "created_by=\"admin\"  # TODO: Get from auth context"
+      ]
+    ],
+    "total_imports": 18,
+    "total_functions": 7,
+    "total_classes": 4
+  },
+  "api/oauth.py": {
+    "unused_imports": [],
+    "unused_functions": [
+      [
+        "authorize_redirect",
+        19
+      ],
+      [
+        "oauth_callback",
+        104
+      ]
+    ],
+    "todos": [
+      [
+        32,
+        "# TODO: Store state with user_id and chat_id in database/cache"
+      ],
+      [
+        121,
+        "# TODO: Validate state token from database/cache"
+      ]
+    ],
+    "total_imports": 13,
+    "total_functions": 3,
+    "total_classes": 0
+  },
+  "api/webhooks.py": {
+    "unused_imports": [
+      [
+        "secrets",
+        8,
+        "import"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "handle_lark_event",
+        136
+      ],
+      [
+        "lark_webhook_health",
+        862
+      ]
+    ],
+    "todos": [
+      [
+        371,
+        "# TODO: Implement proper role detection from Lark user info"
+      ],
+      [
+        587,
+        "user_name=\"User\",  # TODO: Get from Lark API"
+      ]
+    ],
+    "total_imports": 36,
+    "total_functions": 13,
+    "total_classes": 7
+  },
+  "api/admin_agent.py": {
+    "unused_imports": [
+      [
+        "Depends",
+        8,
+        "from fastapi"
+      ]
+    ],
+    "unused_functions": [
+      [
+        "query_agent",
+        50
+      ],
+      [
+        "get_agent_capabilities",
+        159
+      ],
+      [
+        "agent_health",
+        200
+      ]
+    ],
+    "todos": [
+      [
+        189,
+        "\"streaming\": False,  # TODO: Implement streaming"
+      ]
+    ],
+    "total_imports": 11,
+    "total_functions": 3,
+    "total_classes": 3
+  }
+}

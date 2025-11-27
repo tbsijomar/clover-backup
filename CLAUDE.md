@@ -34,15 +34,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 project_clover/
 ├── backend/
-│   ├── agent-orchestrator/     # Main LangGraph agent service (Port 8000)
-│   ├── ingestion-service/      # Document processing with Celery (Port 8001)
-│   └── admin-api/              # Admin console backend (Port 8002)
+│   ├── agent-orchestrator/          # Main LangGraph agent service (Port 8000)
+│   ├── ingestion-query-service/     # Document processing with Celery (Port 8001)
+│   └── admin-api/                   # Admin console backend (Port 8002)
 ├── frontend/
-│   └── admin-console/          # React + Vite + Tailwind admin UI
+│   └── admin-console/               # React + Vite + Tailwind admin UI
 ├── infrastructure/
-│   ├── docker-compose.yml      # Local development stack
-│   └── kubernetes/             # K8s deployment manifests
-└── docs/                       # Project documentation
+│   ├── docker-compose.yml           # Local development stack
+│   └── kubernetes/                  # K8s deployment manifests
+└── docs/                            # Project documentation
 ```
 
 ---
@@ -65,8 +65,8 @@ cd backend/agent-orchestrator
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# Ingestion Service (Document Processing)
-cd backend/ingestion-service
+# Ingestion Query Service (Document Processing)
+cd backend/ingestion-query-service
 pip install -r requirements.txt
 # Terminal 1: Start FastAPI server
 uvicorn app.main:app --reload --port 8001
@@ -163,13 +163,14 @@ python -m alembic upgrade head
   - `app/services/auth.py` - OAuth/SSO authentication
 - **Dependencies:** FastAPI, LangChain, LangGraph, SQLAlchemy, chromadb, asyncpg
 
-**2. Ingestion Service** (`backend/ingestion-service/`)
-- **Purpose:** Async document processing and ChromaDB ingestion
+**2. Ingestion Query Service** (`backend/ingestion-query-service/`)
+- **Purpose:** Async document processing, ChromaDB ingestion, and hybrid query service
 - **Key Components:**
-  - `app/main.py` - FastAPI endpoints for job submission
-  - `app/tasks.py` - Celery tasks for document processing
-- **Pipeline:** Upload → Parse (PDF/DOCX/PPTX) → Chunk (500 tokens, 50 overlap) → Embed (OpenAI) → Store (ChromaDB)
-- **Dependencies:** FastAPI, Celery, Redis, pypdf, python-docx, python-pptx, chromadb
+  - `app/main.py` - FastAPI endpoints for upload, ingestion, and query
+  - `app/tasks.py` - Celery tasks for document and GitHub repository processing
+  - `app/services/query_service.py` - Hybrid search combining BM25 + semantic + RRF + Jina reranking
+- **Pipeline:** Upload → Parse (Docling/PyMuPDF/python-docx) → Chunk (500 tokens, 50 overlap) → Metadata extraction (GPT-4o-mini) → Embed (OpenAI text-embedding-3-large) → Store (ChromaDB)
+- **Dependencies:** FastAPI, Celery, Redis, docling, rank-bm25, jina, langchain, chromadb
 
 **3. Admin API** (`backend/admin-api/`)
 - **Purpose:** Backend for React admin console with JWT authentication and system management
@@ -224,51 +225,115 @@ python -m alembic upgrade head
 - Config: Uses `@modelcontextprotocol/server-playwright` via npx
 
 **PostgreSQL:**
-- Database: `clover` (user: `clover`, password: `clover` in dev)
-- Tables: `users`, `conversations`, `messages`, `documents`, `test_runs`, `api_keys`
+- Database: `project_clover` (default user: `clover`, password: `clover` in dev)
+- Tables: `users`, `conversations`, `messages`, `documents`, `test_runs`, `api_keys`, `semantic_memory`, `episodic_memory`, `user_profiles`
 - Connection pooling: pool_size=10, max_overflow=20
+- pgvector extension for memory embeddings
 
 **Redis:**
 - Celery task broker for ingestion service
 - Cache for Lark API responses (5-minute TTL)
 - Session storage
+- LangGraph state checkpointing (v3.0.0)
 
 ---
 
 ## LangGraph Agent Architecture
 
-### State Machine Pattern
+### State Machine Pattern (v3.0.0)
 
-The agent uses a conditional routing state machine with **8 core nodes**:
+The agent uses a supervisor-led conditional routing state machine with **7 core nodes**:
 
-1. **Intent Parser** - Classifies user intent, detects slash commands
-2. **Issue Fetcher** - Retrieves Lark Base issue context
-3. **RAG Retriever** - ChromaDB semantic search for documentation
-4. **Code Searcher** - GitHub MCP repository search
-5. **Test Generator** - Playwright MCP test script generation
-6. **Test Runner** - Playwright test execution with artifacts
-7. **Conversation Search** - PostgreSQL full-text search
-8. **Response Builder** - Final response compilation and formatting
+1. **Admin Router** - Entry point that routes admin console vs. Lark bot traffic
+2. **Profile Checker** - Validates user profile completeness
+3. **User Profiling** - Collects missing user profile data
+4. **Memory Loader** - Loads semantic + episodic memory from PostgreSQL
+5. **Supervisor Agent** - Classifies intents, builds execution plans, delegates to specialized agents (RAG, Lark MCP, GitHub/Odoo, Playwright) as functions
+6. **Response Builder** - Final response compilation with citations
+7. **Memory Writer** - Persists conversation facts and episodic summaries
+
+**Simplified Architecture:**
+- Supervisor calls specialized agents as functions (not separate nodes)
+- Iterative loop within supervisor (max 3 iterations)
+- Context evaluation after each iteration
+- No separate task_executor or supervisor_synthesis nodes
 
 ### Agent State Structure
 
 ```python
 class AgentState(TypedDict):
-    messages: list                    # Conversation history
-    user_id: str                      # Lark user ID
-    user_role: str                    # "fc" or "developer"
-    issue_context: dict | None        # Lark Base issue data
-    retrieved_docs: list[dict]        # ChromaDB results
-    code_snippets: list[dict]         # GitHub MCP results
-    test_runs: list[dict]             # Playwright results
-    next_action: str | None           # Routing decision
+    messages: list                       # Conversation history
+    user_id: str                         # Lark user ID or admin console user
+    session_id: str                      # Unique session identifier
+    conversation_id: Optional[str]       # Database conversation ID
+    user_profile: Optional[dict]         # User profile from Lark Base
+    _internal_memories: Optional[list]   # Loaded semantic + episodic memories
+    retrieved_docs: list[dict]           # ChromaDB/RAG results
+    supervisor_plan: Optional[dict]      # Execution plan from supervisor
+    agent_outputs: Optional[list]        # Results from specialized agents
+    next_action: Optional[str]           # Routing decision
+    is_admin_request: bool              # True if from admin console
 ```
 
 ### Key Files
 
-- **Agent Definition:** `backend/agent-orchestrator/app/services/agent.py`
+- **Agent Graph:** `backend/agent-orchestrator/app/services/agent_graph.py`
+- **Agent State:** `backend/agent-orchestrator/app/services/agent_state.py`
+- **Supervisor Node:** `backend/agent-orchestrator/app/services/nodes/supervisor_agent_simplified.py`
+- **Memory Service:** `backend/agent-orchestrator/app/services/memory_service.py`
+- **Memory Nodes:** `backend/agent-orchestrator/app/services/nodes/memory_loader.py`, `memory_writer.py`
 - **LangGraph Patterns:** `docs/langgraph_patterns.md`
-- **Agent Nodes Documentation:** `docs/agent_nodes.md`
+
+---
+
+## Memory System Architecture (v3.0.0)
+
+### Memory Types
+
+**Semantic Memory:**
+- Long-term facts about users, preferences, and domain knowledge
+- Stored in `semantic_memory` PostgreSQL table with pgvector embeddings
+- Retrieved via similarity search during `memory_loader_node`
+- Privacy-gated by user_id to prevent cross-user leakage
+
+**Episodic Memory:**
+- Conversation history and interaction patterns
+- Stored in `episodic_memory` PostgreSQL table
+- Summarized every 6 message pairs to manage context window size
+- Used for personalization and context continuity
+
+### Memory Pipeline
+
+```
+1. memory_loader_node
+   ↓ Load semantic + episodic slices per user
+   ↓ Enforce privacy filters
+   ↓ Prepare _internal_memories for graph
+
+2. supervisor_agent
+   ↓ Use memories to inform intent classification
+   ↓ Build execution plans with memory context
+
+3. response_builder
+   ↓ Include relevant memories in response
+
+4. memory_writer_node
+   ↓ Extract structured facts from interaction
+   ↓ Update PostgreSQL semantic_memory
+   ↓ Track which memories informed reply
+
+5. conversation_summarizer_node
+   ↓ Auto-summarize every 6 message pairs
+   ↓ Store summaries in episodic_memory
+   ↓ Keep context windows manageable
+```
+
+### Key Memory Service Functions
+
+- `memory_service.py:load_relevant_memories()` - Retrieves memories for user
+- `memory_service.py:save_semantic_memory()` - Persists new facts
+- `memory_service.py:save_episodic_memory()` - Stores conversation summaries
+- `memory_service.py:search_similar_memories()` - Vector similarity search
 
 ---
 
@@ -488,31 +553,43 @@ async def call_external_service():
 ## Key Design Patterns
 
 1. **State Machine with Conditional Routing** - LangGraph agents for multi-step workflows
-2. **Async/Await Throughout** - FastAPI + asyncio for I/O-bound operations
-3. **Task Queue Pattern** - Celery for long-running document processing
-4. **MCP (Model Context Protocol)** - Standardized tool integration (GitHub, Playwright)
-5. **RAG (Retrieval-Augmented Generation)** - ChromaDB vector search + LLM synthesis
-6. **Checkpointing** - PostgreSQL-backed LangGraph state persistence
+2. **Supervisor Pattern** - Single supervisor node delegates to specialized agent functions
+3. **Memory-Augmented Generation** - Semantic + episodic memory enhances responses
+4. **Async/Await Throughout** - FastAPI + asyncio for I/O-bound operations
+5. **Task Queue Pattern** - Celery for long-running document processing
+6. **MCP (Model Context Protocol)** - Standardized tool integration (GitHub, Playwright, Lark)
+7. **RAG (Retrieval-Augmented Generation)** - Hybrid search (BM25 + semantic + RRF + reranking)
+8. **Redis Checkpointing** - LangGraph state persistence for conversation continuity
+9. **Hybrid Query Fusion** - Combining dense and sparse retrieval with Reciprocal Rank Fusion
 
 ---
 
 ## Important Code Locations
 
 **Agent orchestration logic:**
-- `backend/agent-orchestrator/app/services/agent.py:create_agent_graph()`
-- `backend/agent-orchestrator/app/services/agent.py:process_user_message()`
+- `backend/agent-orchestrator/app/services/agent_graph.py:build_agent_graph()`
+- `backend/agent-orchestrator/app/services/agent_graph.py:get_compiled_graph()`
+- `backend/agent-orchestrator/app/services/nodes/supervisor_agent_simplified.py:supervisor_agent_node_simplified()`
+
+**Memory management:**
+- `backend/agent-orchestrator/app/services/memory_service.py` - Memory operations
+- `backend/agent-orchestrator/app/services/nodes/memory_loader.py:memory_loader_node()`
+- `backend/agent-orchestrator/app/services/nodes/memory_writer.py:memory_writer_node()`
+- `backend/agent-orchestrator/app/services/nodes/conversation_summarizer.py:conversation_summarizer_node()`
 
 **Document processing:**
-- `backend/ingestion-service/app/tasks.py:ingest_document_task()`
-- `backend/ingestion-service/app/tasks.py:chunk_text()`
+- `backend/ingestion-query-service/app/tasks.py:ingest_document_task()`
+- `backend/ingestion-query-service/app/tasks.py:process_github_repo()`
+- `backend/ingestion-query-service/app/services/chunking_service.py`
 
 **Lark integration:**
 - `backend/agent-orchestrator/app/services/lark.py:verify_webhook_signature()`
 - `backend/agent-orchestrator/app/services/lark.py:send_message()`
 - `backend/agent-orchestrator/app/services/lark.py:fetch_issue_from_base()`
 
-**ChromaDB operations:**
-- `backend/agent-orchestrator/app/services/chromadb.py`
+**ChromaDB and query operations:**
+- `backend/ingestion-query-service/app/services/chromadb_service.py`
+- `backend/ingestion-query-service/app/services/query_service.py` - Hybrid search (BM25 + semantic + RRF)
 - See `docs/chromadb_patterns.md` for patterns
 
 **Authentication:**
@@ -598,6 +675,54 @@ docker-compose up -d
 # Access:
 # - PostgreSQL: localhost:5432
 # - ChromaDB: localhost:8001
+# - Redis: localhost:6379
+```
+
+### Systemd Services (Production)
+
+The project includes systemd service files for production deployment:
+
+```bash
+# Agent Orchestrator
+sudo cp backend/agent-orchestrator/clover-agent-orchestrator.service /etc/systemd/system/
+sudo systemctl enable clover-agent-orchestrator
+sudo systemctl start clover-agent-orchestrator
+
+# Ingestion Service
+sudo cp backend/ingestion-query-service/clover-ingestion-service.service /etc/systemd/system/
+sudo systemctl enable clover-ingestion-service
+sudo systemctl start clover-ingestion-service
+
+# Celery Worker
+sudo cp backend/ingestion-query-service/clover-celery-worker.service /etc/systemd/system/
+sudo systemctl enable clover-celery-worker
+sudo systemctl start clover-celery-worker
+
+# Admin API
+sudo cp backend/admin-api/clover-admin-api.service /etc/systemd/system/
+sudo systemctl enable clover-admin-api
+sudo systemctl start clover-admin-api
+
+# Check status
+sudo systemctl status clover-*
+
+# Or use the Celery worker management script
+cd backend/ingestion-query-service
+./manage_celery_service.sh install   # Install and enable service
+./manage_celery_service.sh start     # Start worker
+./manage_celery_service.sh status    # Check status
+./manage_celery_service.sh logs      # View logs
+./manage_celery_service.sh follow    # Follow logs in real-time
+```
+
+**Utility Scripts:**
+
+```bash
+# Quick service health check
+./quick_port_check.sh       # Check if all services are responding on their ports
+
+# Fix port conflicts
+./fix_service_ports.sh      # Resolve port conflicts and restart services
 ```
 
 ### Kubernetes (Production)
@@ -605,7 +730,8 @@ docker-compose up -d
 ```bash
 # Build images
 docker build -t project-clover/agent-orchestrator:latest backend/agent-orchestrator
-docker build -t project-clover/ingestion-service:latest backend/ingestion-service
+docker build -t project-clover/ingestion-service:latest backend/ingestion-query-service
+docker build -t project-clover/admin-api:latest backend/admin-api
 docker build -t project-clover/admin-console:latest frontend/admin-console
 
 # Deploy
@@ -630,24 +756,31 @@ kubectl apply -f infrastructure/kubernetes/
 
 ## Project Versioning
 
-**Current Version:** 2.1.0
+**Current Version:** 3.0.0
 
-**Release Date:** October 28, 2025
+**Release Date:** November 7, 2025
 
-**Major Changes from v2.0.0:**
+**Major Changes from v2.2.0 to v3.0.0:**
+- Deep-Agent supervisor pipeline that classifies intents, builds execution plans, and delegates to specialized agents
+- Memory-driven context combining semantic facts, episodic successes, and rolling conversation summaries
+- Memory service with privacy-gated loaders/writers persisting to PostgreSQL
+- Admin console entry point routing sessions directly into LangGraph flow via `/api/v1/agent/*` endpoints
+- Supervisor nodes: planner/executor/synthesis that classify intents and stitch final answers with citations
+- Redis-based LangGraph checkpointing for state persistence
+- Simplified agent graph architecture (supervisor calls specialized agents as functions)
+
+**Major Changes from v2.1.0 to v2.2.0:**
+- Complete ingestion service POC with multi-format parsing (PDF/DOCX/PPTX/MD)
+- Token-based chunking and AI-powered metadata extraction via GPT-4o-mini
+- ChromaDB integration with batch upsert operations and async Celery processing
+- Advanced query service with hybrid search (BM25 + semantic + RRF)
+- Jina AI reranking for context-aware relevance scoring
+
+**Major Changes from v2.0.0 to v2.1.0:**
 - FastAPI-powered Admin API with JWT auth, refresh tokens, and health dashboards
 - React + Vite admin console with end-to-end auth flows and system management
 - Comprehensive audit logging for administrative actions
 - User lifecycle management with RBAC enforcement
 - Service health aggregation across all backend services
-
-**Major Changes from v1.0.0 to v2.0.0:**
-- Lark Bot as primary interface (replaced custom web UI)
-- LangGraph Deep Agents with webhook architecture
-- Lark Base integration for issue tracking
-- GitHub MCP and Playwright MCP integrations
-- PostgreSQL conversation history with full-text search
-- OAuth/SSO authentication with job-title-based RBAC
-- ChromaDB RAG with Redis caching
 
 See `CHANGELOG` for detailed commit history.

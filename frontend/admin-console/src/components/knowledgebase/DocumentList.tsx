@@ -181,13 +181,15 @@ export function DocumentList({ refreshTrigger }: DocumentListProps) {
     }
 
     try {
-      // TODO: Call API to delete document
-      // await knowledgeBaseApi.rollbackJob(doc.id);
-      
+      // Call API to delete/rollback document
+      await knowledgeBaseApi.rollbackJob(doc.id);
+
+      // Remove from local state after successful deletion
       setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
       console.log("Deleted document:", doc.id);
     } catch (error) {
       console.error("Failed to delete document:", error);
+      alert("Failed to delete document. Please try again.");
     }
   };
 

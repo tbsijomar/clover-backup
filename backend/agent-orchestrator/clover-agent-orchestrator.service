@@ -1,0 +1,51 @@
+[Unit]
+Description=Project Clover Agent Orchestrator Service
+After=network.target postgresql.service
+Wants=postgresql.service
+Documentation=https://github.com/your-org/project-clover
+
+[Service]
+Type=notify
+User=clover_admin
+Group=clover_admin
+WorkingDirectory=/home/clover_admin/clover_app/backend/agent-orchestrator
+
+# Environment
+Environment="PATH=/home/clover_admin/.local/share/fnm/node-versions/v24.5.0/installation/bin:/home/clover_admin/clover_app/backend/agent-orchestrator/ao_venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+EnvironmentFile=/home/clover_admin/clover_app/backend/agent-orchestrator/.env
+
+# Gunicorn command
+ExecStart=/home/clover_admin/clover_app/backend/agent-orchestrator/ao_venv/bin/gunicorn \
+    -c /home/clover_admin/clover_app/backend/agent-orchestrator/gunicorn.conf.py \
+    app.main:app
+
+# Restart policy
+Restart=always
+RestartSec=5
+StartLimitInterval=60
+StartLimitBurst=3
+
+# Performance tuning
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/log/clover /var/run/clover /home/clover_admin/clover_app/logs
+
+# Resource limits
+LimitNOFILE=65535
+LimitNPROC=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=clover-agent-orchestrator
+
+[Install]
+WantedBy=multi-user.target

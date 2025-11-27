@@ -311,3 +311,19 @@ def get_profile_context_for_llm(user_profile: Optional[UserProfile]) -> str:
     
     return "\n".join(context_parts) + "\n"
 
+
+if __name__ == "__main__":
+    # Test RAG Retriever
+    import asyncio
+    
+    async def test_rag_retriever():
+        test_state = AgentState(messages=[{"content": "How to resolve client deployment issues?"}])
+        test_state["user_profile"] = UserProfile(
+            company="TechCorp",
+            department="Engineering",
+            handled_clients=["ClientA", "ClientB"],
+            role="DevOps Engineer"
+        )
+        
+        updated_state = await rag_retriever_node(test_state)
+        print("Retrieved Documents:", updated_state.get("retrieved_docs"))

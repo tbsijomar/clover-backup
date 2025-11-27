@@ -30,14 +30,15 @@ class MCPClientService:
         """Initialize MCP client connection to Lark"""
         if self._connected:
             return
-        
+
         try:
             # Configure MCP server parameters for Lark
+            # Correct package name: @larksuiteoapi/lark-mcp
             server_params = StdioServerParameters(
                 command="npx",
                 args=[
                     "-y",
-                    "@larksuiteoapi/mcp-server-lark",
+                    "@larksuiteoapi/lark-mcp",
                     "-c",
                     json.dumps({
                         "appId": settings.LARK_APP_ID,
@@ -47,16 +48,25 @@ class MCPClientService:
                 ],
                 env=None
             )
-            
-            # Initialize stdio client
-            self.stdio, self.write = await stdio_client(server_params)
-            self.session = ClientSession(self.stdio[0], self.stdio[1])
-            
+
+            # Initialize stdio client using context manager
+            # stdio_client returns a context manager that yields (read_stream, write_stream)
+            self.stdio_context = stdio_client(server_params)
+            streams = await self.stdio_context.__aenter__()
+
+            # Unpack the streams tuple
+            read_stream, write_stream = streams
+            self.session = ClientSession(read_stream, write_stream)
+
             await self.session.initialize()
-            
+
             self._connected = True
             logger.info("MCP client connected to Lark successfully")
-            
+
+        except FileNotFoundError as e:
+            logger.warning(f"npx command not found. MCP client will not be available: {e}")
+            logger.warning("To enable MCP features, ensure Node.js and npx are installed and in PATH")
+            raise RuntimeError(f"MCP connection failed: npx not found")
         except Exception as e:
             logger.error(f"Failed to connect MCP client: {e}")
             raise RuntimeError(f"MCP connection failed: {e}")
@@ -65,6 +75,9 @@ class MCPClientService:
         """Close MCP client connection"""
         if self.session and self._connected:
             try:
+                # Exit the stdio context manager
+                if hasattr(self, 'stdio_context'):
+                    await self.stdio_context.__aexit__(None, None, None)
                 await self.session.__aexit__(None, None, None)
                 self._connected = False
                 logger.info("MCP client disconnected")
@@ -265,13 +278,31 @@ mcp_client = MCPClientService()
 
 # Async context manager for MCP operations
 class MCPContext:
-    """Context manager for MCP operations"""
+    """
+    Context manager for MCP operations
+    
+    Properly handles async context and prevents task leakage during timeouts.
+    Creates a new task group for each MCP operation to isolate cancellation.
+    """
+    
+    def __init__(self):
+        self._task = None
     
     async def __aenter__(self):
-        await mcp_client.connect()
+        # Connect if not already connected
+        if not mcp_client._connected:
+            await mcp_client.connect()
         return mcp_client
     
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         # Keep connection alive for reuse
-        # await mcp_client.disconnect()
-        pass
+        # Don't disconnect on exit to maintain persistent connection
+        # Connection will be cleaned up when service shuts down
+        
+        # Suppress GeneratorExit errors from MCP client stdio
+        # These occur during timeout cancellations and are expected
+        if exc_type is GeneratorExit:
+            logger.debug("GeneratorExit suppressed in MCPContext cleanup")
+            return True
+        
+        return False

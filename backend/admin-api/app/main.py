@@ -58,15 +58,7 @@ app = FastAPI(
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://192.168.2.70",
-        "http://localhost:5173",  # Frontend dev server
-        "http://localhost:3000",
-        "http://127.0.0.1:5173",  # IPv4 explicit
-        "http://127.0.0.1:3000",  # IPv4 explicit
-        "http://[::1]:5173",      # IPv6 explicit
-        "http://[::1]:3000",      # IPv6 explicit
-        ],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

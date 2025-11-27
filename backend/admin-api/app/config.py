@@ -53,7 +53,23 @@ class Settings(BaseSettings):
     
     # Password Reset
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
-    
+
+    # Email Configuration (SMTP)
+    MAIL_USERNAME: Optional[str] = os.getenv("MAIL_USERNAME", None)
+    MAIL_PASSWORD: Optional[str] = os.getenv("MAIL_PASSWORD", None)
+    MAIL_FROM: Optional[str] = os.getenv("MAIL_FROM", "noreply@clover.local")
+    MAIL_FROM_NAME: str = "Project Clover Admin"
+    MAIL_PORT: int = int(os.getenv("MAIL_PORT", "587"))
+    MAIL_SERVER: Optional[str] = os.getenv("MAIL_SERVER", None)
+    MAIL_STARTTLS: bool = os.getenv("MAIL_STARTTLS", "true").lower() == "true"
+    MAIL_SSL_TLS: bool = os.getenv("MAIL_SSL_TLS", "false").lower() == "true"
+    MAIL_USE_CREDENTIALS: bool = os.getenv("MAIL_USE_CREDENTIALS", "true").lower() == "true"
+    MAIL_VALIDATE_CERTS: bool = os.getenv("MAIL_VALIDATE_CERTS", "true").lower() == "true"
+
+    # Invitation Settings
+    INVITATION_TOKEN_EXPIRE_HOURS: int = 12
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
     # CORS Settings
     CORS_ORIGINS: list[str] | str = [
         "http://192.168.2.70",
@@ -79,8 +95,8 @@ class Settings(BaseSettings):
         return self.CORS_ORIGINS
     
     # External Services for Health Checks
-    AGENT_ORCHESTRATOR_URL: str = "http://localhost:8000"
-    INGESTION_SERVICE_URL: str = "http://localhost:7020"
+    AGENT_ORCHESTRATOR_URL: str = "http://localhost:8020"
+    INGESTION_SERVICE_URL: str = "http://localhost:8040"
     CHROMADB_URL: str = "http://192.168.2.70:7000"
     GITHUB_MCP_URL: Optional[str] = None  # MCP runs via agent orchestrator
     OCR_SERVICE_URL: Optional[str] = None  # Modal.com endpoint

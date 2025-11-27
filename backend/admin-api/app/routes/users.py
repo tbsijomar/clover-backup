@@ -14,9 +14,10 @@ from app.schemas import (
     UserResponse, UserListResponse, UserCreate, UserUpdate, UserInvite,
     MessageResponse, AuditLogResponse, AuditLogListResponse
 )
-from app.auth import hash_password, generate_reset_token
+from app.auth import hash_password, generate_reset_token, generate_default_password
 from app.dependencies import get_current_admin_user, log_audit_event
 from app.config import settings
+from app.email_service import send_invitation_email
 
 router = APIRouter(prefix="/users", tags=["User Management"])
 
@@ -73,11 +74,7 @@ async def list_users(
             },
             status_code=status.HTTP_404_NOT_FOUND
         )
-        
-    # Ensure users[0].id is a string
-    for idx, user in enumerate(users):
-        users[idx].id = str(user.id)
-    
+
     return UserListResponse(
         users=[UserResponse.from_orm(user) for user in users],
         total=total,
@@ -88,13 +85,13 @@ async def list_users(
 
 @router.get("/{user_id}", response_model=UserResponse)
 async def get_user(
-    user_id: int,
+    user_id: str,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Get user by ID.
-    
+
     Requires admin role.
     """
     user = db.query(User).filter(User.id == user_id).first()
@@ -104,10 +101,7 @@ async def get_user(
             status_code=status.HTTP_204_NO_CONTENT,
             detail="User not found"
         )
-    
-    # Ensure user.id is a string
-    user.id = str(user.id)
-    
+
     return UserResponse.from_orm(user)
 
 
@@ -166,8 +160,12 @@ async def invite_user(
     db: Session = Depends(get_db)
 ):
     """
-    Invite a new user (creates pending user with reset token).
-    
+    Invite a new user (creates pending user with invitation token).
+
+    - Generates a unique invitation token (12-hour expiration)
+    - Creates a default password that must be changed on first login
+    - Sends invitation email with login credentials and acceptance link
+
     Requires admin role.
     """
     # Check if email already exists
@@ -177,22 +175,46 @@ async def invite_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
-    
-    # Create pending user
-    reset_token = generate_reset_token()
+
+    # Generate invitation token (12-hour expiration)
+    invitation_token = generate_reset_token()
+    token_expires = datetime.utcnow() + timedelta(hours=settings.INVITATION_TOKEN_EXPIRE_HOURS)
+
+    # Generate default password
+    default_password = generate_default_password()
+
+    # Create pending user with hashed default password
     new_user = User(
         email=invite_data.email,
         full_name=invite_data.full_name,
+        password_hash=hash_password(default_password),
         role=invite_data.role,
         status=UserStatus.PENDING,
-        reset_token=reset_token,
-        reset_token_expires=datetime.utcnow() + timedelta(days=7)
+        reset_token=invitation_token,
+        reset_token_expires=token_expires,
+        requires_password_change=True  # Force password change on first login
     )
-    
+
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-    
+
+    # Send invitation email with current admin as sender
+    email_sent = await send_invitation_email(
+        recipient_email=new_user.email,
+        recipient_name=new_user.full_name,
+        invitation_token=invitation_token,
+        default_password=default_password,
+        sender_email=current_admin.email,
+        sender_name=current_admin.full_name
+    )
+
+    if not email_sent:
+        # Log warning but don't fail the invitation
+        print(f"Warning: Failed to send invitation email to {new_user.email}")
+        print(f"Invitation token: {invitation_token}")
+        print(f"Default password: {default_password}")
+
     # Log audit event
     await log_audit_event(
         db=db,
@@ -200,29 +222,31 @@ async def invite_user(
         action="invite_user",
         resource_type="user",
         resource_id=str(new_user.id),
-        details={"email": new_user.email, "role": new_user.role.value},
+        details={
+            "email": new_user.email,
+            "role": new_user.role.value,
+            "email_sent": email_sent
+        },
         request=request
     )
-    
-    # TODO: Send invitation email
-    print(f"Invitation token for {new_user.email}: {reset_token}")
-    
+
     return MessageResponse(
-        message=f"Invitation sent to {invite_data.email}"
+        message=f"Invitation sent to {invite_data.email}" if email_sent else
+                f"User created but email failed. Please contact system administrator."
     )
 
 
 @router.patch("/{user_id}", response_model=UserResponse)
 async def update_user(
     request: Request,
-    user_id: int,
+    user_id: str,
     user_data: UserUpdate,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Update user information.
-    
+
     Requires admin role.
     """
     user = db.query(User).filter(User.id == user_id).first()
@@ -258,13 +282,13 @@ async def update_user(
 @router.post("/{user_id}/deactivate", response_model=MessageResponse)
 async def deactivate_user(
     request: Request,
-    user_id: int,
+    user_id: str,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Deactivate a user account.
-    
+
     Requires admin role.
     """
     user = db.query(User).filter(User.id == user_id).first()
@@ -304,13 +328,13 @@ async def deactivate_user(
 @router.post("/{user_id}/reactivate", response_model=MessageResponse)
 async def reactivate_user(
     request: Request,
-    user_id: int,
+    user_id: str,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Reactivate a deactivated user account.
-    
+
     Requires admin role.
     """
     user = db.query(User).filter(User.id == user_id).first()
@@ -343,13 +367,13 @@ async def reactivate_user(
 @router.delete("/{user_id}", response_model=MessageResponse)
 async def delete_user(
     request: Request,
-    user_id: int,
+    user_id: str,
     current_admin: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     """
     Delete a user account (hard delete).
-    
+
     Requires admin role. Use with caution!
     """
     user = db.query(User).filter(User.id == user_id).first()
@@ -389,7 +413,7 @@ async def delete_user(
 
 @router.get("/{user_id}/activity", response_model=AuditLogListResponse)
 async def get_user_activity(
-    user_id: int,
+    user_id: str,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_admin: User = Depends(get_current_admin_user),
@@ -397,7 +421,7 @@ async def get_user_activity(
 ):
     """
     Get activity logs for a specific user.
-    
+
     Requires admin role.
     """
     # Verify user exists

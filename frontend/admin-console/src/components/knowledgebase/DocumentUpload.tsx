@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { knowledgeBaseApi } from "@/lib/api";
 import { toast } from "sonner";
 import type {
@@ -40,6 +47,7 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
 
   // Metadata state
   const [collectionName, setCollectionName] = useState("");
+  const [systemName, setSystemName] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
 
@@ -133,7 +141,12 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
     }
 
     if (!collectionName.trim()) {
-      toast.error("Please enter a collection name");
+      toast.error("Please select a collection name");
+      return;
+    }
+
+    if (!systemName.trim()) {
+      toast.error("Please select a system name");
       return;
     }
 
@@ -172,6 +185,7 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
 
       // Step 2: Start ingestion for each job
       const metadata: DocumentMetadata = {
+        system: systemName,
         tags: tags.length > 0 ? tags : undefined,
       };
 
@@ -202,15 +216,39 @@ export function DocumentUpload({ onUploadSuccess }: DocumentUploadProps) {
   return (
     <div className="space-y-6">
       {/* Metadata Configuration */}
-      <div className="grid grid-cols-1 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="collection">Collection Name *</Label>
-          <Input
-            id="collection"
-            value={collectionName}
-            onChange={(e) => setCollectionName(e.target.value)}
-            placeholder="pnx_collection"
-          />
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="collection">Collection Name *</Label>
+            <Select value={collectionName} onValueChange={setCollectionName}>
+              <SelectTrigger id="collection">
+                <SelectValue placeholder="Select a collection" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pnx_collection">pnx_collection</SelectItem>
+                <SelectItem value="sap_collection">sap_collection</SelectItem>
+                <SelectItem value="clover_docs">clover_docs</SelectItem>
+                <SelectItem value="lark_collection">lark_collection</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="systemName">System Name *</Label>
+            <Select value={systemName} onValueChange={setSystemName}>
+              <SelectTrigger id="systemName">
+                <SelectValue placeholder="Select a system" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="SAP B1">SAP B1</SelectItem>
+                <SelectItem value="People Navee X">People Navee X</SelectItem>
+                <SelectItem value="People Navee v10">People Navee v10</SelectItem>
+                <SelectItem value="People Navee v12">People Navee v12</SelectItem>
+                <SelectItem value="Clover">Clover</SelectItem>
+                <SelectItem value="Lark">Lark</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <div className="space-y-2">

@@ -6,47 +6,57 @@ from typing import Optional, Dict, Any
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 import secrets
+import logging
 
 from app.config import settings
 
+logger = logging.getLogger(__name__)
+
 # Password hashing context
+# With bcrypt 4+, use deprecated="auto" to safely handle password migration
 pwd_context = CryptContext(
-    schemes=["bcrypt"], 
-    bcrypt__rounds=12,
-    deprecated="auto"
-    )
+    schemes=["bcrypt"],
+    deprecated="auto",
+    bcrypt__rounds=12  # Adjust rounds as needed for security/performance balance
+)
 
 
 # ==================== Password Hashing ====================
 
 def hash_password(password: str) -> str:
     """
-    Hash a password using bcrypt (max 72 bytes).
-    
+    Hash a password using bcrypt.
+
+    Note: bcrypt automatically enforces a 72-byte limit on passwords.
+    Longer passwords are truncated silently by the hashing algorithm.
+
     Args:
         password: Plain text password
-        
+
     Returns:
         Hashed password
     """
-    clean_pwd = password.strip().encode('utf-8')[:72]
-    return pwd_context.hash(clean_pwd)
+    logger.debug(f"Length of password to hash: {len(password)} bytes")
+    return pwd_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     Verify a password against its hash.
-    
+
+    Note: bcrypt automatically enforces a 72-byte limit on passwords.
+    Longer passwords are truncated silently by the hashing algorithm.
+
     Args:
         plain_password: Plain text password to verify
         hashed_password: Hashed password to compare against
-        
+
     Returns:
         True if password matches, False otherwise
     """
-    clean_pwd = plain_password.strip().encode('utf-8')[:72]
-    
-    return pwd_context.verify(clean_pwd, hashed_password)
+    logger.debug(f"Length of password to verify: {len(plain_password)} bytes")
+    logger.debug(f"Length of hashed password: {len(hashed_password)} bytes")
+    return pwd_context.verify(plain_password, hashed_password)
 
 
 # ==================== JWT Token Management ====================
@@ -167,11 +177,41 @@ def verify_token_type(payload: Dict[str, Any], expected_type: str) -> bool:
 def generate_reset_token() -> str:
     """
     Generate a secure random token for password reset.
-    
+
     Returns:
         Random URL-safe token
     """
     return secrets.token_urlsafe(32)
+
+
+def generate_default_password(length: int = 12) -> str:
+    """
+    Generate a secure random default password for new users.
+
+    Args:
+        length: Length of the password (default: 12)
+
+    Returns:
+        Random password with uppercase, lowercase, digits, and special chars
+    """
+    import string
+
+    # Ensure password has at least one of each required character type
+    password_chars = [
+        secrets.choice(string.ascii_uppercase),
+        secrets.choice(string.ascii_lowercase),
+        secrets.choice(string.digits),
+        secrets.choice("!@#$%^&*")
+    ]
+
+    # Fill the rest with random characters
+    all_chars = string.ascii_letters + string.digits + "!@#$%^&*"
+    password_chars.extend(secrets.choice(all_chars) for _ in range(length - 4))
+
+    # Shuffle to avoid predictable patterns
+    secrets.SystemRandom().shuffle(password_chars)
+
+    return ''.join(password_chars)
 
 
 def create_password_reset_token(email: str) -> str:

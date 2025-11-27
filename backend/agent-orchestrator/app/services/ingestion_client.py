@@ -36,7 +36,8 @@ class IngestionServiceClient:
         self,
         query: str,
         top_k: int = None,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
+        collection_name: str = None
     ) -> List[Dict[str, Any]]:
         """
         Query documents using RAG
@@ -45,14 +46,17 @@ class IngestionServiceClient:
             query: Search query
             top_k: Number of results to return (default from config)
             filters: Optional metadata filters
+            collection_name: ChromaDB collection to query (default: "clover_docs")
             
         Returns:
             List of document chunks with metadata and scores
         """
         top_k = top_k or settings.RAG_TOP_K
+        collection_name = collection_name or "clover_docs"
         
         payload = {
             "query": query,
+            "collection_name": collection_name,
             "top_k": top_k,
         }
         
@@ -70,14 +74,24 @@ class IngestionServiceClient:
                 
                 result = response.json()
                 
-                # Filter by score threshold
-                documents = [
-                    doc for doc in result.get("results", [])
-                    if doc.get("score", 0) >= settings.RAG_SCORE_THRESHOLD
-                ]
+                # Extract results from response
+                results = result.get("results", [])
+                
+                # Filter by score threshold and format documents
+                documents = []
+                for doc in results:
+                    if doc.get("score", 0) >= settings.RAG_SCORE_THRESHOLD:
+                        documents.append({
+                            "id": doc.get("id"),
+                            "text": doc.get("text"),
+                            "metadata": doc.get("metadata", {}),
+                            "score": doc.get("score", 0),
+                            "source": doc.get("source", "unknown")
+                        })
                 
                 logger.info(
-                    f"Retrieved {len(documents)} documents for query: '{query[:50]}...'"
+                    f"Retrieved {len(documents)} documents (filtered from {len(results)}) "
+                    f"for query: '{query[:50]}...'"
                 )
                 
                 return documents
@@ -85,13 +99,13 @@ class IngestionServiceClient:
         except httpx.HTTPStatusError as e:
             logger.error(f"HTTP error querying ingestion service: {e}")
             logger.error(f"Response: {e.response.text}")
-            return []
+            raise  # Re-raise to trigger retry
         except httpx.RequestError as e:
             logger.error(f"Request error querying ingestion service: {e}")
-            return []
+            raise  # Re-raise to trigger retry
         except Exception as e:
             logger.error(f"Unexpected error querying ingestion service: {e}")
-            return []
+            raise  # Re-raise to trigger retry
     
     async def health_check(self) -> bool:
         """

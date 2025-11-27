@@ -34,16 +34,6 @@ class SystemType(str, Enum):
     CUSTOM = "Custom"
 
 
-class ModuleType(str, Enum):
-    """Module type for documents"""
-    PAYROLL = "Payroll"
-    GL = "GL"
-    AR = "AR"
-    AP = "AP"
-    HR = "HR"
-    CUSTOM = "Custom"
-
-
 class UploadFileResponse(BaseModel):
     """Response for file upload"""
     job_id: str = Field(..., description="Unique job ID for tracking")
@@ -81,8 +71,8 @@ class IngestionJobStatus(BaseModel):
     status: FileStatus
     files: List[Dict[str, Any]] = []
     progress: Dict[str, Any] = {}
-    created_at: datetime
-    completed_at: Optional[datetime] = None
+    created_at: Optional[str] = None
+    completed_at: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -91,8 +81,6 @@ class ChunkMetadata(BaseModel):
     source_filename: str
     source_uri: str
     system: SystemType
-    module: ModuleType
-    version: str
     topics: List[str]
     chunk_type: ChunkType
     chunk_index: int
@@ -100,6 +88,7 @@ class ChunkMetadata(BaseModel):
     ingest_job_id: str
     ingested_at: str
     user_role: Optional[str] = None
+    filename: Optional[str] = None  # Added for deletion by filename
 
 
 class DocumentChunk(BaseModel):
@@ -189,6 +178,7 @@ class GitHubIngestionRequest(BaseModel):
         description="Maximum file size in bytes to process"
     )
     metadata_tags: Optional[List[str]] = Field(None, description="Additional metadata tags")
+    system: Optional[str] = Field(None, description="System name (e.g., 'SAP B1', 'People Navee X', 'Lark')")
     user_role: Optional[str] = Field(None, description="User role for access control")
 
 

@@ -1,25 +1,52 @@
 """
 Dashboard and service health monitoring routes
 """
-from fastapi import APIRouter, Depends, HTTPException, status, Header
+from fastapi import APIRouter, Depends, HTTPException, status, Header, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import inspect, MetaData, text
 from datetime import datetime, timedelta
 from sqlalchemy import func, and_
 from typing import List, Dict, Optional
 import httpx
 import asyncio
 import logging
+import chromadb
 
 from app.database import get_db
 from app.models import User, Conversation, TestRun, DocumentIngestJob, UserStatus
 from app.schemas import (
-    DashboardResponse, SystemOverview, ServiceHealth, ServiceStatusEnum
+    DashboardResponse, SystemOverview, ServiceHealth, ServiceStatusEnum,
+    DatabaseSchemaResponse, DatabaseTable, TableColumn, DatabaseRelationship,
+    ChromaDBCollectionsResponse, ChromaDBCollection,
+    ChromaDBCollectionDocumentsResponse, ChromaDBDocument
 )
 from app.dependencies import get_current_admin_user
 from app.config import settings
 from app.health_checks import check_redis_health, check_postgresql_health
 
 logger = logging.getLogger(__name__)
+
+# Initialize ChromaDB client
+def get_chromadb_client():
+    """Get ChromaDB client"""
+    try:
+        # Parse the CHROMADB_URL to get host and port
+        # Format: http://host:port
+        url_parts = settings.CHROMADB_URL.replace("http://", "").replace("https://", "").split(":")
+        host = url_parts[0]
+        port = int(url_parts[1]) if len(url_parts) > 1 else 8000
+
+        client = chromadb.HttpClient(
+            host=host,
+            port=port
+        )
+        return client
+    except Exception as e:
+        logger.error(f"Failed to connect to ChromaDB: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Cannot connect to ChromaDB: {str(e)}"
+        )
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -498,3 +525,175 @@ async def get_test_metrics(
         "avg_execution_time_ms": float(avg_execution_time),
         "timestamp": now
     }
+
+
+@router.get("/postgresql/schema", response_model=DatabaseSchemaResponse)
+async def get_postgresql_schema(
+    current_admin: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get PostgreSQL database schema with tables, columns, and relationships.
+
+    Requires admin role.
+    """
+    try:
+        # Use SQLAlchemy inspector to get schema information
+        inspector = inspect(db.bind)
+
+        tables = []
+        relationships = []
+
+        # Get all table names
+        table_names = inspector.get_table_names()
+
+        for table_name in table_names:
+            columns = []
+
+            # Get columns for this table
+            for column in inspector.get_columns(table_name):
+                # Check if column is part of primary key
+                pk_constraint = inspector.get_pk_constraint(table_name)
+                is_primary = column['name'] in (pk_constraint.get('constrained_columns', []) if pk_constraint else [])
+
+                # Check for foreign keys
+                foreign_key_info = None
+                for fk in inspector.get_foreign_keys(table_name):
+                    if column['name'] in fk['constrained_columns']:
+                        idx = fk['constrained_columns'].index(column['name'])
+                        foreign_key_info = {
+                            "table": fk['referred_table'],
+                            "column": fk['referred_columns'][idx]
+                        }
+
+                        # Add to relationships list
+                        relationships.append(DatabaseRelationship(
+                            from_table=table_name,
+                            from_column=column['name'],
+                            to_table=fk['referred_table'],
+                            to_column=fk['referred_columns'][idx],
+                            relationship_type="many-to-one"
+                        ))
+
+                columns.append(TableColumn(
+                    name=column['name'],
+                    type=str(column['type']),
+                    nullable=column['nullable'],
+                    primary_key=is_primary,
+                    foreign_key=foreign_key_info
+                ))
+
+            tables.append(DatabaseTable(
+                name=table_name,
+                columns=columns
+            ))
+
+        return DatabaseSchemaResponse(
+            tables=tables,
+            relationships=relationships
+        )
+
+    except Exception as e:
+        logger.error(f"Error fetching PostgreSQL schema: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to fetch database schema: {str(e)}"
+        )
+
+
+@router.get("/chromadb/collections", response_model=ChromaDBCollectionsResponse)
+async def get_chromadb_collections(
+    current_admin: User = Depends(get_current_admin_user)
+):
+    """
+    Get all ChromaDB collections with their document counts.
+
+    Requires admin role.
+    """
+    try:
+        # Get ChromaDB client
+        client = get_chromadb_client()
+
+        # List all collections
+        collections_list = client.list_collections()
+
+        collections = []
+        for collection_obj in collections_list:
+            collections.append(ChromaDBCollection(
+                name=collection_obj.name,
+                document_count=collection_obj.count(),
+                metadata=collection_obj.metadata if hasattr(collection_obj, 'metadata') else None
+            ))
+
+        return ChromaDBCollectionsResponse(collections=collections)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching ChromaDB collections: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to fetch ChromaDB collections: {str(e)}"
+        )
+
+
+@router.get("/chromadb/collections/{collection_name}/documents", response_model=ChromaDBCollectionDocumentsResponse)
+async def get_chromadb_collection_documents(
+    collection_name: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_admin: User = Depends(get_current_admin_user)
+):
+    """
+    Get documents from a specific ChromaDB collection with pagination.
+
+    Requires admin role.
+    """
+    try:
+        # Get ChromaDB client
+        client = get_chromadb_client()
+
+        # Get the collection
+        collection = client.get_collection(name=collection_name)
+
+        # Get total count
+        total_count = collection.count()
+
+        # Calculate offset
+        offset = (page - 1) * page_size
+
+        # Get documents from collection with pagination
+        results = collection.get(
+            limit=page_size,
+            offset=offset,
+            include=["documents", "metadatas"]
+        )
+
+        documents = []
+        ids = results.get('ids', [])
+        docs = results.get('documents', [])
+        metadatas = results.get('metadatas', [])
+
+        for i, doc_id in enumerate(ids):
+            documents.append(ChromaDBDocument(
+                id=doc_id,
+                content=docs[i] if i < len(docs) else "",
+                metadata=metadatas[i] if i < len(metadatas) else {}
+            ))
+
+        return ChromaDBCollectionDocumentsResponse(
+            collection_name=collection_name,
+            documents=documents,
+            total_count=total_count,
+            page=page,
+            page_size=page_size
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching ChromaDB collection documents: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to fetch collection documents: {str(e)}"
+        )

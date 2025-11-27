@@ -21,6 +21,38 @@ export const UserStatus = {
 
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
+export const SolutionType = {
+  SAP_B1: "SAP B1",
+  PN_LOTUS: "PN Lotus",
+  PN_V12: "PN V12",
+  PN_V10: "PN V10",
+} as const;
+
+export type SolutionType = (typeof SolutionType)[keyof typeof SolutionType];
+
+export const InvitationStatus = {
+  PENDING: "pending",
+  ACCEPTED: "accepted",
+  EXPIRED: "expired",
+  CANCELLED: "cancelled",
+} as const;
+
+export type InvitationStatus = (typeof InvitationStatus)[keyof typeof InvitationStatus];
+
+export const DocumentStatus = {
+  UPLOADING: "uploading",
+  PARSING: "parsing",
+  CHUNKING: "chunking",
+  EXTRACTING_METADATA: "extracting_metadata",
+  EMBEDDING: "embedding",
+  STORING: "storing",
+  COMPLETED: "completed",
+  FAILED: "failed",
+  DELETED: "deleted",
+} as const;
+
+export type DocumentStatus = (typeof DocumentStatus)[keyof typeof DocumentStatus];
+
 export const ServiceStatus = {
   UP: "UP",
   DEGRADED: "DEGRADED",
@@ -50,8 +82,11 @@ export interface User {
   lark_user_id: string | null;
   lark_department: string | null;
   lark_job_title: string | null;
+  invited_by: string | null;
+  solution_type: SolutionType | null;
   created_at: string;
   last_login: string | null;
+  requires_password_change: boolean;
 }
 
 export interface UserCreate {
@@ -68,9 +103,38 @@ export interface UserUpdate {
 }
 
 export interface UserInvite {
-  email: string;
-  full_name?: string;
+  invitee_email: string;
+  invitee_name?: string;
   role: UserRole;
+  solution_type: SolutionType;
+}
+
+export interface UserInvitation {
+  id: string;
+  inviter_id: string;
+  invitee_email: string;
+  invitee_name: string | null;
+  solution_type: SolutionType;
+  role: UserRole;
+  status: InvitationStatus;
+  invitation_token: string;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserInvitationListResponse {
+  invitations: UserInvitation[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AcceptInvitationRequest {
+  invitation_token: string;
+  full_name?: string;
+  password: string;
 }
 
 export interface UserListResponse {
@@ -151,6 +215,64 @@ export interface DashboardResponse {
   system_overview: SystemOverview;
   services: ServiceHealth[];
   timestamp: string;
+}
+
+// ==================== Database Schema Types ====================
+
+export interface TableColumn {
+  name: string;
+  type: string;
+  nullable: boolean;
+  primary_key: boolean;
+  foreign_key: {
+    table: string;
+    column: string;
+  } | null;
+}
+
+export interface DatabaseTable {
+  name: string;
+  columns: TableColumn[];
+}
+
+export interface DatabaseRelationship {
+  from_table: string;
+  from_column: string;
+  to_table: string;
+  to_column: string;
+  relationship_type: string;
+}
+
+export interface DatabaseSchemaResponse {
+  tables: DatabaseTable[];
+  relationships: DatabaseRelationship[];
+}
+
+// ==================== ChromaDB Types ====================
+
+export interface ChromaDBDocument {
+  id: string;
+  content: string;
+  metadata: Record<string, unknown>;
+  distance?: number;
+}
+
+export interface ChromaDBCollection {
+  name: string;
+  document_count: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ChromaDBCollectionsResponse {
+  collections: ChromaDBCollection[];
+}
+
+export interface ChromaDBCollectionDocumentsResponse {
+  collection_name: string;
+  documents: ChromaDBDocument[];
+  total_count: number;
+  page: number;
+  page_size: number;
 }
 
 // ==================== Audit Log Types ====================
@@ -242,6 +364,9 @@ export type ModuleType = (typeof ModuleType)[keyof typeof ModuleType];
 
 export interface DocumentMetadata {
   tags?: string[];
+  system?: string;
+  module?: string;
+  version?: string;
 }
 
 export interface UploadFileResponse {
@@ -316,6 +441,7 @@ export interface GitHubIngestionRequest {
   branch?: string;
   max_file_size?: number;
   metadata_tags?: string[];
+  system?: string;
   user_role?: string;
 }
 
@@ -328,6 +454,48 @@ export interface GitHubIngestionResponse {
   files_analyzed?: number;
   chunks_created?: number;
   documents_stored?: number;
+}
+
+// ==================== Document Management Types ====================
+
+export interface Document {
+  id: string;
+  admin_uid: string;
+  filename: string;
+  original_filename: string;
+  file_path: string;
+  file_size_bytes: number;
+  file_format: string;
+  mime_type: string;
+  images_extracted: number;
+  image_paths: string[];
+  chromadb_collection: string;
+  chromadb_doc_count: number;
+  tags: string[];
+  metadata: Record<string, unknown>;
+  status: DocumentStatus;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface DocumentListResponse {
+  documents: Document[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface DocumentDeleteResponse {
+  document_id: string;
+  filename: string;
+  deleted_from_postgres: boolean;
+  deleted_from_chromadb: boolean;
+  deleted_from_filesystem: boolean;
+  chromadb_chunks_deleted: number;
+  message: string;
 }
 
 // ==================== Context Types ====================

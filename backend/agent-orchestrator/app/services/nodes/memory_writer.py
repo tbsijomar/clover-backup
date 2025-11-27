@@ -74,15 +74,15 @@ async def memory_writer_node(state: AgentState) -> AgentState:
         )
 
         # Create episodic memory for successful interactions
-        # ONLY create episodic memory after 6 message pairs (when conversation is in DB)
+        # ONLY create episodic memory after 12 message pairs (when conversation is in DB)
         episodic_count = 0
         if success_score >= 0.7 and conversation_id:
-            # Check if conversation needs summarization (>= 6 pairs)
+            # Check if conversation needs summarization (>= 12 pairs)
             needs_summary = await memory_service.check_conversation_needs_summarization(
                 UUID(conversation_id)
             )
 
-            # Only create episodic memory if conversation exists and has >= 6 pairs
+            # Only create episodic memory if conversation exists and has >= 12 pairs
             if needs_summary:
                 episodic_count = await _create_episodic_memory(
                     user_id=user_id,
@@ -92,9 +92,9 @@ async def memory_writer_node(state: AgentState) -> AgentState:
                     success_score=success_score,
                     conversation_id=UUID(conversation_id)
                 )
-                logger.info("Episodic memory created for conversation with >= 6 pairs")
+                logger.info("Episodic memory created for conversation with >= 12 pairs")
             else:
-                logger.debug("Skipping episodic memory creation - conversation does not have 6 pairs yet")
+                logger.debug("Skipping episodic memory creation - conversation does not have 12 pairs yet")
 
         # Invalidate cache to reflect new memories
         if semantic_count > 0 or episodic_count > 0:
@@ -172,11 +172,19 @@ async def _extract_and_save_semantic(
         response = await llm.ainvoke(messages)
         content = response.content
 
+        # Check if content is empty or None
+        if not content or not content.strip():
+            logger.warning("LLM returned empty content for semantic extraction")
+            return 0
+
         # Parse JSON response
         if "```json" in content:
             content = content.split("```json")[1].split("```")[0].strip()
         elif "```" in content:
             content = content.split("```")[1].split("```")[0].strip()
+
+        # Log the content for debugging
+        logger.debug(f"Attempting to parse JSON content: {content[:200]}...")
 
         extraction = json.loads(content)
 
@@ -211,8 +219,12 @@ async def _extract_and_save_semantic(
         logger.info(f"Extracted and saved {saved_count} semantic facts")
         return saved_count
 
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parsing error in semantic extraction: {e}")
+        logger.error(f"Raw LLM response: {content if 'content' in locals() else 'No content'}")
+        return 0
     except Exception as e:
-        logger.error(f"Error extracting semantic facts: {e}")
+        logger.error(f"Error extracting semantic facts: {e}", exc_info=True)
         return 0
 
 
@@ -272,11 +284,19 @@ async def _create_episodic_memory(
         response = await llm.ainvoke(messages)
         content = response.content
 
+        # Check if content is empty or None
+        if not content or not content.strip():
+            logger.warning("LLM returned empty content for episodic memory creation")
+            return 0
+
         # Parse JSON response
         if "```json" in content:
             content = content.split("```json")[1].split("```")[0].strip()
         elif "```" in content:
             content = content.split("```")[1].split("```")[0].strip()
+
+        # Log the content for debugging
+        logger.debug(f"Attempting to parse episodic JSON content: {content[:200]}...")
 
         episode_data = json.loads(content)
 
@@ -306,6 +326,10 @@ async def _create_episodic_memory(
         logger.info(f"Created episodic memory: {episode_data['episode_type']}")
         return 1
 
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parsing error in episodic memory creation: {e}")
+        logger.error(f"Raw LLM response: {content if 'content' in locals() else 'No content'}")
+        return 0
     except Exception as e:
-        logger.error(f"Error creating episodic memory: {e}")
+        logger.error(f"Error creating episodic memory: {e}", exc_info=True)
         return 0

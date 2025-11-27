@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Activity, Users, MessageSquare, TestTube, RefreshCw } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { CloverLogo } from "@/components/branding/CloverLogo";
+import { PostgreSQLERDDialog } from "@/components/dashboard/PostgreSQLERDDialog";
+import { ChromaDBCollectionsDialog } from "@/components/dashboard/ChromaDBCollectionsDialog";
 import { toast } from "sonner";
 
 const getStatusColor = (status: ServiceStatus) => {
@@ -32,6 +34,8 @@ export function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshingServices, setRefreshingServices] = useState<Set<string>>(new Set());
+  const [showPostgreSQLDialog, setShowPostgreSQLDialog] = useState(false);
+  const [showChromaDBDialog, setShowChromaDBDialog] = useState(false);
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -52,6 +56,14 @@ export function DashboardPage() {
     const interval = setInterval(loadDashboard, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleServiceClick = (serviceName: string) => {
+    if (serviceName === "PostgreSQL") {
+      setShowPostgreSQLDialog(true);
+    } else if (serviceName === "ChromaDB") {
+      setShowChromaDBDialog(true);
+    }
+  };
 
   const refreshService = async (serviceName: string) => {
     setRefreshingServices((prev) => new Set(prev).add(serviceName));
@@ -252,15 +264,24 @@ export function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {services.map((service, index) => (
+            {services.map((service, index) => {
+              const isClickable = service.name === "PostgreSQL" || service.name === "ChromaDB";
+
+              return (
               <div key={service.name}>
                 <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1 flex-1">
+                  <div
+                    className={`space-y-1 flex-1 ${isClickable ? 'cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
+                    onClick={() => isClickable && handleServiceClick(service.name)}
+                  >
                     <div className="flex items-center gap-3">
                       <h3 className="font-medium text-foreground">{service.name}</h3>
                       <Badge className={getStatusColor(service.status)}>
                         {service.status}
                       </Badge>
+                      {isClickable && (
+                        <span className="text-xs text-muted-foreground">(Click to view details)</span>
+                      )}
                     </div>
 
                     {service.message && (
@@ -315,10 +336,23 @@ export function DashboardPage() {
 
                 {index < services.length - 1 && <Separator className="mt-4" />}
               </div>
-            ))}
+            );
+            })}
           </div>
         </CardContent>
       </Card>
+
+      {/* PostgreSQL ERD Dialog */}
+      <PostgreSQLERDDialog
+        open={showPostgreSQLDialog}
+        onClose={() => setShowPostgreSQLDialog(false)}
+      />
+
+      {/* ChromaDB Collections Dialog */}
+      <ChromaDBCollectionsDialog
+        open={showChromaDBDialog}
+        onClose={() => setShowChromaDBDialog(false)}
+      />
     </div>
   );
 }

@@ -4,7 +4,6 @@ Wrapper for @larksuiteoapi/lark-mcp integration
 """
 import logging
 import json
-import asyncio
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 

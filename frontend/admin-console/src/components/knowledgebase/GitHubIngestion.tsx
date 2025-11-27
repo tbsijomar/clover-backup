@@ -10,6 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { knowledgeBaseApi } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -24,6 +31,7 @@ export function GitHubIngestion({ onIngestionSuccess }: GitHubIngestionProps) {
   const [repoUrl, setRepoUrl] = useState("");
   const [branch, setBranch] = useState("");
   const [collectionName, setCollectionName] = useState("");
+  const [systemName, setSystemName] = useState("");
 
   // Pattern filters
   const [excludePatterns, setExcludePatterns] = useState<string[]>([]);
@@ -126,7 +134,12 @@ export function GitHubIngestion({ onIngestionSuccess }: GitHubIngestionProps) {
     }
 
     if (!collectionName.trim()) {
-      toast.error("Please enter a collection name");
+      toast.error("Please select a collection name");
+      return;
+    }
+
+    if (!systemName.trim()) {
+      toast.error("Please select a system name");
       return;
     }
 
@@ -146,7 +159,8 @@ export function GitHubIngestion({ onIngestionSuccess }: GitHubIngestionProps) {
         exclude_patterns: excludePatterns.length > 0 ? excludePatterns : undefined,
         include_patterns: includePatterns.length > 0 ? includePatterns : undefined,
         branch: branch || undefined,
-        metadata_tags: metadataTags.length > 0 ? metadataTags : undefined
+        metadata_tags: metadataTags.length > 0 ? metadataTags : undefined,
+        system: systemName
       });
 
       toast.success("Repository ingestion started! Check Manage Documents for progress.");
@@ -214,7 +228,7 @@ export function GitHubIngestion({ onIngestionSuccess }: GitHubIngestionProps) {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="branch">Branch (optional)</Label>
               <Input
@@ -229,15 +243,38 @@ export function GitHubIngestion({ onIngestionSuccess }: GitHubIngestionProps) {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="collectionName">Collection Name *</Label>
-              <Input
-                id="collectionName"
-                placeholder="my_repo_docs"
-                value={collectionName}
-                onChange={(e) => setCollectionName(e.target.value)}
-                disabled={isIngesting}
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="collectionName">Collection Name *</Label>
+                <Select value={collectionName} onValueChange={setCollectionName} disabled={isIngesting}>
+                  <SelectTrigger id="collectionName">
+                    <SelectValue placeholder="Select a collection" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pnx_collection">pnx_collection</SelectItem>
+                    <SelectItem value="sap_collection">sap_collection</SelectItem>
+                    <SelectItem value="clover_docs">clover_docs</SelectItem>
+                    <SelectItem value="lark_collection">lark_collection</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="systemName">System Name *</Label>
+                <Select value={systemName} onValueChange={setSystemName} disabled={isIngesting}>
+                  <SelectTrigger id="systemName">
+                    <SelectValue placeholder="Select a system" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SAP B1">SAP B1</SelectItem>
+                    <SelectItem value="People Navee X">People Navee X</SelectItem>
+                    <SelectItem value="People Navee v10">People Navee v10</SelectItem>
+                    <SelectItem value="People Navee v12">People Navee v12</SelectItem>
+                    <SelectItem value="Clover">Clover</SelectItem>
+                    <SelectItem value="Lark">Lark</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </div>

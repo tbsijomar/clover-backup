@@ -1,7 +1,6 @@
 """
 Configuration settings for Agent Orchestrator
 """
-import os
 from urllib.parse import quote_plus
 from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,7 +18,7 @@ class Settings(BaseSettings):
     
     # Server
     HOST: str = "0.0.0.0"
-    PORT: int = 7040
+    PORT: int = 7020
     
     # Lark Configuration
     LARK_APP_ID: str
@@ -37,7 +36,7 @@ class Settings(BaseSettings):
     MCP_CONNECTION_TIMEOUT: int = 30  # seconds
     
     # OAuth Configuration
-    LARK_OAUTH_REDIRECT_URI: str = "http://localhost:8002/oauth/callback"
+    LARK_OAUTH_REDIRECT_URI: str = "http://localhost:8020/oauth/callback"
     LARK_OAUTH_SCOPES: str = "contact:user.id:readonly,im:message,im:message.group_at_msg:readonly,im:message.p2p_msg:readonly,im:message:send_as_bot,offline_access"
     
     # LLM Configuration (OpenAI-compatible)
@@ -48,6 +47,13 @@ class Settings(BaseSettings):
     OPENAI_TEMPERATURE: float = 0.3
     OPENAI_MAX_TOKENS: int = 4000
     
+    # Redis Configuration
+    REDIS_HOST: str = "127.0.0.1"
+    REDIS_PORT: int = 7030
+    REDIS_DB: int = 0
+    REDIS_PASSWORD: Optional[str] = None
+    REDIS_SESSION_TTL: int = 86400  # 24 hours in seconds
+
     # Database Configuration
     DATABASE_HOST: str = "192.168.2.70"
     DATABASE_PORT: int = 5432
@@ -67,7 +73,7 @@ class Settings(BaseSettings):
         return f"postgresql://{self.DATABASE_USER}:{encoded_password}@{self.DATABASE_HOST}:{self.DATABASE_PORT}/{self.DATABASE_NAME}"
     
     # External Services
-    INGESTION_SERVICE_URL: str = "http://localhost:7020"
+    INGESTION_SERVICE_URL: str = "http://localhost:8040"
     INGESTION_SERVICE_API_KEY: Optional[str] = None  # Deprecated, use BOT_API_SECRET
     BOT_API_SECRET: str = ""  # Shared secret for bot-to-service auth
     
@@ -78,7 +84,7 @@ class Settings(BaseSettings):
     
     # RAG Configuration
     RAG_TOP_K: int = 5
-    RAG_SCORE_THRESHOLD: float = 0.7
+    RAG_SCORE_THRESHOLD: float = 0.3  # Lowered to retrieve more documents (jina reranked scores are typically lower)
     
     # Security
     SECRET_KEY: str

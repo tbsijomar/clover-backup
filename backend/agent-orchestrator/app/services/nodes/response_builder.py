@@ -6,13 +6,10 @@ CRITICAL: Uses memory context internally without exposing to user
 """
 import logging
 import asyncio
-from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage, AIMessage
 
-from app.config import settings
 from app.services.agent_state import AgentState
 from app.services.lark_client import lark_client
-from app.services.nodes.rag_retriever import build_rag_context, get_profile_context_for_llm
+from app.services.nodes.rag_retriever import build_rag_context
 from app.services.nodes.memory_loader import build_memory_context_string
 from app.services.prompt_loader import get_prompt
 
@@ -95,16 +92,16 @@ async def response_builder_node_async(state: AgentState) -> AgentState:
             logger.info("Admin user - response already in state['final_response']")
             state["response_sent"] = True
         else:
-            # For regular users: Send to Lark
-            logger.info("Regular user - sending response to Lark")
-            message_id = await lark_client.send_text_message(
+            # For regular users: Send to Lark with proper markdown formatting
+            logger.info("Regular user - sending markdown response to Lark")
+            message_id = await lark_client.send_markdown_message(
                 receive_id=state["lark_chat_id"],
                 content=final_response,
                 receive_id_type="chat_id"
             )
 
             if message_id:
-                logger.info(f"Response sent to Lark: {message_id}")
+                logger.info(f"Markdown response sent to Lark: {message_id}")
                 state["response_sent"] = True
             else:
                 logger.error("Failed to send response to Lark")
@@ -394,35 +391,35 @@ async def send_help_message(state: AgentState) -> None:
     """
     user_role = state["user_role"]
 
-    help_text = """## Project Clover Help
+    help_text = """**Project Clover Help**
 
-### Available Commands
+**Available Commands**
 
-- `/help` - Show this help message
-- `/search <query>` - Search past conversations
-- `/issue <id>` - Load issue context (coming soon)
+`/help` - Show this help message
+`/search <query>` - Search past conversations
+`/issue <id>` - Load issue context (coming soon)
 
-### How to Use
+**How to Use**
 
 Just ask me questions about your system configuration, documentation, or issues!
 
-### Examples
+**Examples**
 
-- "How do I configure GL mapping in SAP?"
-- "What are the steps for payroll posting?"
-- "Explain the authentication flow"
+• How do I configure GL mapping in SAP?
+• What are the steps for payroll posting?
+• Explain the authentication flow
 
-### Tips
+**Tips**
 
-- Be specific in your questions
-- I'll provide step-by-step instructions
-- All responses include source citations
+• Be specific in your questions
+• I'll provide step-by-step instructions
+• All responses include source citations
 """
 
     if user_role == "developer":
-        help_text += "\n- I can also help with code-related questions"
+        help_text += "\n• I can also help with code-related questions"
 
-    await lark_client.send_text_message(
+    await lark_client.send_markdown_message(
         receive_id=state["lark_chat_id"],
         content=help_text,
         receive_id_type="chat_id"
@@ -438,14 +435,14 @@ async def send_error_message(state: AgentState) -> None:
     """
     error = state.get("error", "An unknown error occurred")
 
-    error_text = f"""## Error
+    error_text = f"""**Error**
 
 {error}
 
 Please try again or rephrase your question. If the problem persists, contact support.
 """
 
-    await lark_client.send_text_message(
+    await lark_client.send_markdown_message(
         receive_id=state["lark_chat_id"],
         content=error_text,
         receive_id_type="chat_id"

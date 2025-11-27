@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     
     # Server
     HOST: str = "0.0.0.0"
-    PORT: int = 7020
+    PORT: int = 7040  # Internal port (nginx proxies 8040 -> 7040)
     
     # OpenAI Configuration
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     CELERY_ENABLE_UTC: bool = True
     
     # Admin API Configuration (for authentication)
-    ADMIN_API_URL: str = os.getenv("ADMIN_API_URL", "http://localhost:7010")
+    ADMIN_API_URL: str = os.getenv("ADMIN_API_URL", "http://localhost:8010")
     ADMIN_API_TIMEOUT: int = 5
     
     # Database Configuration (PostgreSQL)

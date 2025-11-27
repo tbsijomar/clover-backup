@@ -29,9 +29,42 @@ class UserSession(Base):
     
     # Relationships
     conversations = relationship("Conversation", back_populates="user_session", cascade="all, delete-orphan")
+    user_profile = relationship("UserProfile", back_populates="user_session", uselist=False, cascade="all, delete-orphan")
     
     __table_args__ = (
         Index("idx_user_id_active", "user_id", "last_active_at"),
+    )
+
+
+class UserProfile(Base):
+    """User profile information"""
+    __tablename__ = "user_profiles"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_session_id = Column(UUID(as_uuid=True), ForeignKey("user_sessions.id"), nullable=False, unique=True)
+    user_id = Column(String(100), nullable=False, index=True)  # Lark user ID
+    user_name = Column(String(255), nullable=True)  # Lark display name
+    
+    # Profile fields
+    company = Column(String(255), nullable=True)
+    role = Column(String(255), nullable=True)
+    department = Column(String(255), nullable=True)
+    handled_clients = Column(ARRAY(String), default=[], nullable=True)
+    additional_info = Column(Text, nullable=True)
+    
+    # Status
+    profile_completed = Column(Boolean, default=False, nullable=False)
+    
+    # Timestamps
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    
+    # Relationships
+    user_session = relationship("UserSession", back_populates="user_profile")
+    
+    __table_args__ = (
+        Index("idx_user_profile_user_id", "user_id"),
+        Index("idx_user_profile_completed", "profile_completed"),
     )
 
 
@@ -52,7 +85,7 @@ class Conversation(Base):
     memory_snapshot = Column(JSON, nullable=True)  # Snapshot of memories used
     context_tokens_used = Column(Integer, default=0)  # Total tokens for context
     memory_ids_used = Column(ARRAY(UUID(as_uuid=True)), nullable=True)  # Memory IDs accessed
-    message_pairs_count = Column(Integer, default=0)  # Track for auto-summarization at 6 pairs
+    message_pairs_count = Column(Integer, default=0)  # Track for auto-summarization at 12 pairs
     last_summarized_at = Column(DateTime, nullable=True)  # Last summarization timestamp
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

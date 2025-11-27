@@ -5,8 +5,7 @@ from typing import Dict, Any, Optional
 import json
 import logging
 from pathlib import Path
-# from langchain_openai import ChatOpenAI
-from langchain.chat_models import init_chat_model
+from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableSerializable
 from typing import Union
@@ -25,10 +24,10 @@ class MetadataExtractor:
     def __init__(self):
         
         try:
-            self.client = init_chat_model(
-                model=f"openai:{settings.OPENAI_MODEL_METADATA}",
-                api_key=settings.OPENAI_API_KEY,
-                temperature=settings.OPENAI_TEMPERATURE
+            self.client = ChatOpenAI(
+                model=settings.OPENAI_MODEL_METADATA,
+                temperature=settings.OPENAI_TEMPERATURE,
+                api_key=settings.OPENAI_API_KEY
             )
             
             self.prompts_file_path = Path(__file__).parent / "prompts.yaml" or "app/services/prompts.yaml"

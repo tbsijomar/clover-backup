@@ -125,6 +125,8 @@ async def oauth_callback(
         # Exchange code for tokens
         token_response = await lark_auth_service.exchange_code_for_token(code)
         
+        logger.info(f"Token response: {token_response}")
+        
         access_token = token_response.get("access_token")
         refresh_token = token_response.get("refresh_token")
         expires_in = token_response.get("expires_in", 7200)
@@ -135,8 +137,12 @@ async def oauth_callback(
         # Get user information
         user_info = await lark_auth_service.get_user_info(access_token)
         
+        # Log the user info we received for debugging
+        logger.info(f"Received user info from Lark API: {user_info}")
+        logger.info(f"User info keys: {list(user_info.keys()) if user_info else 'None'}")
+        
         # Store user session
-        lark_auth_service.store_user_session(
+        await lark_auth_service.store_user_session(
             user_id=user_id,
             access_token=access_token,
             refresh_token=refresh_token,
@@ -305,8 +311,8 @@ async def oauth_callback(
 
 async def send_authorization_success_message(user_id: str, chat_id: str, user_info: Dict[str, Any]):
     """
-    Send a success message to the Lark chat after authorization
-    
+    Send success message and initial profiling card after authorization
+
     Args:
         user_id: Lark user ID
         chat_id: Chat ID to send message to
@@ -314,27 +320,33 @@ async def send_authorization_success_message(user_id: str, chat_id: str, user_in
     """
     try:
         from app.services.lark_client import lark_client
-        
+        from app.services.lark_card_builder import build_success_card, build_user_profiling_welcome_card
+
         user_name = user_info.get("name", "User")
-        
-        message = f"""✅ **Authorization Successful!**
 
-Welcome, {user_name}! You're now authenticated and ready to use Project Clover.
-
-You can now:
-• Ask questions about your documentation
-• Search for specific information
-• Get help with slash commands like `/help`
-
-Try asking me a question to get started!"""
-        
-        await lark_client.send_text_message(
+        # First, send success card
+        success_card = build_success_card(user_name)
+        await lark_client.send_card_message(
             receive_id=chat_id,
-            content=message,
+            card_content=success_card,
             receive_id_type="chat_id"
         )
         
-        logger.info(f"Sent authorization success message to chat {chat_id}")
-    
+        logger.info(f"Sent authorization success card to chat {chat_id}")
+        
+        # Wait a moment for better UX
+        import asyncio
+        await asyncio.sleep(1)
+        
+        # Then send the profiling welcome card
+        profiling_card = build_user_profiling_welcome_card()
+        await lark_client.send_card_message(
+            receive_id=chat_id,
+            card_content=profiling_card,
+            receive_id_type="chat_id"
+        )
+        
+        logger.info(f"Sent profiling welcome card to chat {chat_id}")
+
     except Exception as e:
         logger.error(f"Error sending success message: {e}")

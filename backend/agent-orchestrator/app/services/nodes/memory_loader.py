@@ -8,7 +8,7 @@ from datetime import datetime
 
 from app.services.agent_state import AgentState
 from app.services.memory_service import get_memory_service
-from app.models import SemanticMemory, EpisodicMemory
+from app.models import SemanticMemory
 
 logger = logging.getLogger(__name__)
 
@@ -136,12 +136,12 @@ def _format_semantic_memories(memories: List[SemanticMemory]) -> Dict[str, Any]:
     return formatted
 
 
-def _format_episodic_memories(memories: List[EpisodicMemory]) -> List[Dict[str, Any]]:
+def _format_episodic_memories(memories: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Format episodic memories for context injection
 
     Args:
-        memories: List of EpisodicMemory instances
+        memories: List of episodic memory dictionaries
 
     Returns:
         List of formatted episodic memory dictionaries
@@ -150,14 +150,14 @@ def _format_episodic_memories(memories: List[EpisodicMemory]) -> List[Dict[str, 
 
     for memory in memories:
         formatted.append({
-            "id": str(memory.id),
-            "type": memory.episode_type,
-            "summary": memory.episode_summary,
-            "success_score": memory.success_score,
-            "client": memory.client_name,
-            "intent": memory.intent,
-            "tags": memory.tags or [],
-            "created_at": memory.created_at.isoformat() if memory.created_at else None
+            "id": str(memory["id"]),
+            "type": memory["episode_type"],
+            "summary": memory["episode_summary"],
+            "success_score": memory["success_score"],
+            "client": memory["client_name"],
+            "intent": memory["intent"],
+            "tags": memory["tags"] or [],
+            "created_at": memory["created_at"].isoformat() if memory["created_at"] else None
         })
 
     return formatted

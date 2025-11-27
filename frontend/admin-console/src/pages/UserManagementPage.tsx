@@ -27,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InviteUserDialog } from "@/components/InviteUserDialog";
 
 const getStatusIcon = (status: UserStatus) => {
   switch (status) {
@@ -70,6 +71,7 @@ export function UserManagementPage() {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const pageSize = 20;
 
   const loadUsers = async () => {
@@ -107,7 +109,7 @@ export function UserManagementPage() {
 
   const handleDeactivate = async (userId: string) => {
     try {
-      await userApi.deactivateUser(Number(userId));
+      await userApi.deactivateUser(userId);
       loadUsers();
     } catch (err) {
       console.error("Failed to deactivate user:", err);
@@ -116,7 +118,7 @@ export function UserManagementPage() {
 
   const handleReactivate = async (userId: string) => {
     try {
-      await userApi.reactivateUser(Number(userId));
+      await userApi.reactivateUser(userId);
       loadUsers();
     } catch (err) {
       console.error("Failed to reactivate user:", err);
@@ -129,7 +131,7 @@ export function UserManagementPage() {
     }
 
     try {
-      await userApi.deleteUser(Number(userId));
+      await userApi.deleteUser(userId);
       loadUsers();
     } catch (err) {
       console.error("Failed to delete user:", err);
@@ -159,7 +161,10 @@ export function UserManagementPage() {
             Manage user accounts, roles, and permissions
           </p>
         </div>
-        <Button className="bg-primary hover:bg-primary/90">
+        <Button
+          className="bg-primary hover:bg-primary/90"
+          onClick={() => setInviteDialogOpen(true)}
+        >
           <UserPlus className="mr-2 h-4 w-4" />
           Invite User
         </Button>
@@ -244,7 +249,9 @@ export function UserManagementPage() {
                   <TableRow>
                     <TableHead>User</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Solution</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Invited By</TableHead>
                     <TableHead>Last Login</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -262,10 +269,28 @@ export function UserManagementPage() {
                         <Badge className={getRoleColor(user.role)}>{user.role}</Badge>
                       </TableCell>
                       <TableCell>
+                        {user.solution_type ? (
+                          <Badge variant="outline" className="bg-blue-500/10 text-blue-700 border-blue-500/20">
+                            {user.solution_type}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <div className="flex items-center gap-2">
                           {getStatusIcon(user.status)}
                           <Badge className={getStatusColor(user.status)}>{user.status}</Badge>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {user.invited_by ? (
+                          <span className="text-sm text-muted-foreground">
+                            {users.find((u) => u.id === user.invited_by)?.email || user.invited_by.substring(0, 8)}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         {user.last_login
@@ -337,6 +362,16 @@ export function UserManagementPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Invite User Dialog */}
+      <InviteUserDialog
+        open={inviteDialogOpen}
+        onOpenChange={setInviteDialogOpen}
+        onSuccess={() => {
+          // Reload users after successful invitation
+          loadUsers();
+        }}
+      />
     </div>
   );
 }

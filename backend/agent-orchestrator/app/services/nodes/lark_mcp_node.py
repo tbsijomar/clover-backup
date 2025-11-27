@@ -3,8 +3,7 @@ Lark MCP Node
 Handles user-specific Lark operations via MCP (documents, files, Bitable, etc.)
 """
 import logging
-import json
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 from langchain_core.messages import AIMessage
 
 from app.services.agent_state import AgentState

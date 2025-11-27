@@ -4,7 +4,7 @@ Authentication API routes
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from datetime import timedelta
+from datetime import timedelta, datetime
 import logging
 
 
@@ -283,6 +283,8 @@ async def change_password(
 ):
     """
     Change password for authenticated user.
+
+    Also clears the requires_password_change flag if set.
     """
     # Verify current password
     if not current_user.password_hash or not verify_password(
@@ -293,11 +295,12 @@ async def change_password(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect current password",
         )
-    
-    # Update password
+
+    # Update password and clear password change requirement
     current_user.password_hash = hash_password(change_request.new_password)
+    current_user.requires_password_change = False
     db.commit()
-    
+
     # Log audit event
     await log_audit_event(
         db=db,
@@ -305,7 +308,7 @@ async def change_password(
         action="password_changed",
         request=request
     )
-    
+
     return MessageResponse(
         message="Password changed successfully"
     )
@@ -341,7 +344,66 @@ async def logout(
         action="logout",
         request=request
     )
-    
+
     return MessageResponse(
         message="Logged out successfully"
+    )
+
+
+@router.post("/accept-invitation", response_model=MessageResponse)
+async def accept_invitation(
+    request: Request,
+    token: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Accept invitation and activate user account.
+
+    This endpoint verifies the invitation token and activates the user.
+    The user can then login with their email and the temporary password
+    provided in the invitation email.
+    """
+    # Find user with matching reset token
+    user = db.query(User).filter(User.reset_token == token).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid invitation token"
+        )
+
+    # Check if token has expired
+    # Convert to datetime if it's a date object for comparison
+    token_expires = user.reset_token_expires
+    if isinstance(token_expires, datetime):
+        token_expires_dt = token_expires
+    else:
+        # It's a date object, convert to datetime at end of day
+        from datetime import time
+        token_expires_dt = datetime.combine(token_expires, time.max) if token_expires else None
+    
+    if token_expires_dt and token_expires_dt < datetime.utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invitation token has expired. Please contact your administrator."
+        )
+
+    # Activate user and clear invitation token
+    user.status = UserStatus.ACTIVE
+    user.reset_token = None
+    user.reset_token_expires = None
+
+    db.commit()
+
+    # Log audit event
+    await log_audit_event(
+        db=db,
+        user=user,
+        action="accept_invitation",
+        details={"email": user.email},
+        request=request
+    )
+
+    return MessageResponse(
+        message="Invitation accepted successfully. You can now login with your credentials."
     )

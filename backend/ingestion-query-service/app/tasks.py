@@ -191,26 +191,38 @@ def process_document(
                     else:
                         # Keep scalar values as-is (str, int, float, bool)
                         sanitized_meta[key] = value
-                
+
+                # Start with base document metadata
                 metadata = {
                     "source_filename": filename,
                     "source_uri": file_path,
                     **sanitized_meta,
                 }
-                
+
                 if user_role:
                     metadata["user_role"] = user_role
-                
+
+                # User-provided metadata from frontend (system, tags, etc.)
+                # This MUST override AI-extracted values to ensure user intent is preserved
                 if additional_metadata:
-                    # Also sanitize additional_metadata
+                    logger.debug(f"[{job_id}] Adding user-provided metadata: {additional_metadata}")
+                    # Sanitize and add additional_metadata - these override any AI-extracted values
                     for key, value in additional_metadata.items():
                         if isinstance(value, list):
                             metadata[key] = ", ".join(str(v) for v in value) if value else ""
                         elif isinstance(value, dict):
                             metadata[key] = json.dumps(value)
-                        else:
+                        elif value is not None:
+                            # Explicitly set user-provided values (system, tags, etc.)
                             metadata[key] = value
-                
+
+                # Log final metadata for debugging
+                logger.debug(f"[{job_id}] Final metadata keys: {list(metadata.keys())}")
+                if "system" in metadata:
+                    logger.info(f"[{job_id}] Document system: {metadata['system']}")
+                if "tags" in metadata:
+                    logger.info(f"[{job_id}] Document tags: {metadata['tags']}")
+
                 final_metadatas.append(metadata)
             
             # Step 5: Upsert to ChromaDB
@@ -359,6 +371,7 @@ def process_github_repository(
     branch: str = None,
     max_file_size: int = None,
     metadata_tags: List[str] = None,
+    system: str = None,
     user_role: str = None
 ) -> Dict[str, Any]:
     """
@@ -542,9 +555,16 @@ def process_github_repository(
                 if user_role:
                     metadata["user_role"] = user_role
 
-                # Add metadata tags if provided
+                # Add system field if provided (user-selected from frontend)
+                # This MUST override any AI-extracted system value
+                if system:
+                    metadata["system"] = system
+                    logger.info(f"[{job_id}] Setting user-provided system: {system}")
+
+                # Add metadata tags if provided (converted to comma-separated string)
                 if metadata_tags:
-                    metadata["metadata_tags"] = ", ".join(metadata_tags)
+                    metadata["tags"] = ", ".join(metadata_tags)
+                    logger.info(f"[{job_id}] Setting user-provided tags: {', '.join(metadata_tags)}")
 
                 # Add repository-specific metadata
                 if parse_result['metadata'].get('files_analyzed'):

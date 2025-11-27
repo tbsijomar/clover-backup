@@ -1,0 +1,454 @@
+================================================================================
+CODE ANALYSIS REPORT
+================================================================================
+
+Total files analyzed: 42
+Files with unused code: 34
+Total TODO/FIXME comments: 12
+
+================================================================================
+DETAILED FINDINGS
+================================================================================
+
+
+api/admin_agent.py:
+  Total imports: 11
+  Total functions: 3
+  Total classes: 3
+
+  UNUSED IMPORTS (1):
+    Line 8: Depends (from fastapi)
+
+  POTENTIALLY UNUSED FUNCTIONS (3):
+    Line 50: query_agent
+    Line 159: get_agent_capabilities
+    Line 200: agent_health
+
+  TODO/FIXME COMMENTS (1):
+    Line 189: "streaming": False,  # TODO: Implement streaming
+
+api/admin_clients.py:
+  Total imports: 18
+  Total functions: 7
+  Total classes: 4
+
+  UNUSED IMPORTS (2):
+    Line 6: uuid (import)
+    Line 12: desc (from sqlalchemy)
+
+  POTENTIALLY UNUSED FUNCTIONS (7):
+    Line 67: list_clients
+    Line 84: get_client
+    Line 103: create_client
+    Line 141: update_client
+    Line 175: delete_client
+    Line 199: get_client_stats
+    Line 249: search_clients_by_name
+
+  TODO/FIXME COMMENTS (1):
+    Line 129: created_by="admin"  # TODO: Get from auth context
+
+api/agent.py:
+  Total imports: 13
+  Total functions: 3
+  Total classes: 3
+
+  UNUSED IMPORTS (1):
+    Line 8: Depends (from fastapi)
+
+  POTENTIALLY UNUSED FUNCTIONS (3):
+    Line 48: query_agent
+    Line 124: agent_health
+    Line 152: agent_capabilities
+
+api/oauth.py:
+  Total imports: 13
+  Total functions: 3
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 19: authorize_redirect
+    Line 104: oauth_callback
+
+  TODO/FIXME COMMENTS (2):
+    Line 32: # TODO: Store state with user_id and chat_id in database/cache
+    Line 121: # TODO: Validate state token from database/cache
+
+api/webhooks.py:
+  Total imports: 36
+  Total functions: 13
+  Total classes: 7
+
+  UNUSED IMPORTS (1):
+    Line 8: secrets (import)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 136: handle_lark_event
+    Line 862: lark_webhook_health
+
+  TODO/FIXME COMMENTS (2):
+    Line 371: # TODO: Implement proper role detection from Lark user info
+    Line 587: user_name="User",  # TODO: Get from Lark API
+
+config.py:
+  Total imports: 5
+  Total functions: 0
+  Total classes: 1
+
+  UNUSED IMPORTS (1):
+    Line 4: os (import)
+
+database.py:
+  Total imports: 10
+  Total functions: 5
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (5):
+    Line 31: set_sqlite_pragma
+    Line 39: init_db
+    Line 49: close_db
+    Line 58: get_db
+    Line 75: get_db_context
+
+main.py:
+  Total imports: 20
+  Total functions: 5
+  Total classes: 0
+
+  UNUSED IMPORTS (2):
+    Line 6: sys (import)
+    Line 20: get_agent_app (from app.services.agent_graph)
+
+models.py:
+  Total imports: 18
+  Total functions: 0
+  Total classes: 9
+
+  UNUSED IMPORTS (1):
+    Line 5: Optional (from typing)
+
+services/agent_graph.py:
+  Total imports: 36
+  Total functions: 7
+  Total classes: 0
+
+  UNUSED IMPORTS (8):
+    Line 7: UUID (from uuid)
+    Line 8: Literal (from typing)
+    Line 8: Union (from typing)
+    Line 16: settings (from app.config)
+    Line 17: visualize_graph (from app.services.utils)
+    Line 20: parse_intent_node (from app.services.nodes)
+    Line 20: rag_retriever_node (from app.services.nodes)
+    Line 20: conversation_summarizer_node (from app.services.nodes)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 148: get_agent_app
+    Line 510: stream_message
+
+services/conversation_service.py:
+  Total imports: 12
+  Total functions: 1
+  Total classes: 1
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 293: get_conversation_service
+
+services/conversation_summarization_service.py:
+  Total imports: 10
+  Total functions: 2
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 67: summarize_and_save_to_postgres
+
+services/lark_card_builder.py:
+  Total imports: 5
+  Total functions: 13
+  Total classes: 1
+
+  UNUSED IMPORTS (1):
+    Line 7: Optional (from typing)
+
+  POTENTIALLY UNUSED FUNCTIONS (13):
+    Line 214: build_authorization_card
+    Line 248: build_success_card
+    Line 272: build_user_profiling_welcome_card
+    Line 291: build_error_card
+    Line 309: build_profile_summary_card
+    Line 349: build_ai_generated_profile_summary_card
+    Line 377: build_company_selection_card
+    Line 438: build_role_selection_card
+    Line 540: build_solutions_selection_card
+    Line 634: build_client_handling_question_card
+    Line 702: build_client_list_input_card
+    Line 762: build_profile_confirmation_card
+    Line 826: build_profile_complete_card
+
+services/lark_mcp_client.py:
+  Total imports: 14
+  Total functions: 2
+  Total classes: 1
+
+  UNUSED IMPORTS (1):
+    Line 7: asyncio (import)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 522: get_lark_mcp_client
+    Line 533: close_lark_mcp_client
+
+services/lark_mcp_user_client.py:
+  Total imports: 16
+  Total functions: 1
+  Total classes: 2
+
+  UNUSED IMPORTS (1):
+    Line 5: json (import)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 325: get_user_mcp_client
+
+  TODO/FIXME COMMENTS (1):
+    Line 250: # TODO: Implement token refresh logic
+
+services/mcp_client.py:
+  Total imports: 11
+  Total functions: 0
+  Total classes: 2
+
+  UNUSED IMPORTS (1):
+    Line 10: asyncio (import)
+
+services/memory_service.py:
+  Total imports: 21
+  Total functions: 1
+  Total classes: 1
+
+  UNUSED IMPORTS (4):
+    Line 5: json (import)
+    Line 12: or_ (from sqlalchemy)
+    Line 12: func (from sqlalchemy)
+    Line 16: get_prompt (from prompt_loader)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 500: get_memory_service
+
+services/nodes/__init__.py:
+  Total imports: 15
+  Total functions: 0
+  Total classes: 0
+
+  UNUSED IMPORTS (15):
+    Line 7: admin_router_node (from app.services.nodes.admin_router)
+    Line 7: route_from_admin_router (from app.services.nodes.admin_router)
+    Line 8: memory_loader_node (from app.services.nodes.memory_loader)
+    Line 9: memory_writer_node (from app.services.nodes.memory_writer)
+    Line 12: profile_checker_node_sync (from app.services.nodes.profile_checker)
+    Line 12: should_profile_user (from app.services.nodes.profile_checker)
+    Line 13: user_profiling_updated_node (from app.services.nodes.user_profiling_updated)
+    Line 16: supervisor_agent_node_simplified (from app.services.nodes.supervisor_agent_simplified)
+    Line 16: route_from_supervisor_simplified (from app.services.nodes.supervisor_agent_simplified)
+    Line 22: rag_retriever_node (from app.services.nodes.rag_retriever)
+    Line 23: lark_mcp_node (from app.services.nodes.lark_mcp_node)
+    Line 24: odoo_agent_node (from app.services.nodes.odoo_agent)
+    Line 27: response_builder_node (from app.services.nodes.response_builder)
+    Line 28: conversation_summarizer_node (from app.services.nodes.conversation_summarizer)
+    Line 32: parse_intent_node (from app.services.nodes.intent_parser)
+
+services/nodes/admin_router.py:
+  Total imports: 5
+  Total functions: 2
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 13: admin_router_node
+    Line 50: route_from_admin_router
+
+services/nodes/conversation_summarizer.py:
+  Total imports: 17
+  Total functions: 4
+  Total classes: 0
+
+  UNUSED IMPORTS (4):
+    Line 11: HumanMessage (from langchain_core.messages)
+    Line 12: ChatPromptTemplate (from langchain_core.prompts)
+    Line 18: get_db_context (from app.database)
+    Line 19: Conversation (from app.models)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 24: conversation_summarizer_node
+
+services/nodes/lark_mcp_node.py:
+  Total imports: 9
+  Total functions: 8
+  Total classes: 0
+
+  UNUSED IMPORTS (3):
+    Line 6: json (import)
+    Line 7: List (from typing)
+    Line 7: Optional (from typing)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 16: lark_mcp_node
+
+services/nodes/memory_loader.py:
+  Total imports: 8
+  Total functions: 4
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 16: memory_loader_node
+    Line 166: build_memory_context_string
+
+  TODO/FIXME COMMENTS (1):
+    Line 58: # TODO: In future, use vector similarity search with query embeddings
+
+services/nodes/memory_writer.py:
+  Total imports: 13
+  Total functions: 3
+  Total classes: 0
+
+  UNUSED IMPORTS (2):
+    Line 7: Dict (from typing)
+    Line 7: Any (from typing)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 21: memory_writer_node
+
+  TODO/FIXME COMMENTS (3):
+    Line 166: user_feedback="none",  # TODO: Integrate feedback mechanism
+    Line 277: user_feedback="positive",  # TODO: Integrate feedback
+    Line 323: embedding=None  # TODO: Generate embeddings in future
+
+services/nodes/odoo_agent.py:
+  Total imports: 11
+  Total functions: 6
+  Total classes: 0
+
+  UNUSED IMPORTS (5):
+    Line 8: ChatOpenAI (from langchain_openai)
+    Line 9: SystemMessage (from langchain_core.messages)
+    Line 9: HumanMessage (from langchain_core.messages)
+    Line 11: settings (from app.config)
+    Line 13: get_prompt (from app.services.prompt_loader)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 25: odoo_agent_node
+    Line 302: format_odoo_response
+
+  TODO/FIXME COMMENTS (1):
+    Line 286: # TODO: Implement actual GitHub MCP integration
+
+services/nodes/profile_checker.py:
+  Total imports: 13
+  Total functions: 3
+  Total classes: 0
+
+  UNUSED IMPORTS (1):
+    Line 10: UserProfile (from app.services.data_models)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 232: profile_checker_node_sync
+    Line 250: should_profile_user
+
+services/nodes/rag_retriever.py:
+  Total imports: 10
+  Total functions: 7
+  Total classes: 0
+
+  UNUSED IMPORTS (1):
+    Line 317: asyncio (import)
+
+  POTENTIALLY UNUSED FUNCTIONS (3):
+    Line 237: build_rag_context
+    Line 281: get_profile_context_for_llm
+    Line 319: test_rag_retriever
+
+services/nodes/response_builder.py:
+  Total imports: 12
+  Total functions: 9
+  Total classes: 0
+
+  UNUSED IMPORTS (5):
+    Line 9: ChatOpenAI (from langchain_openai)
+    Line 10: SystemMessage (from langchain_core.messages)
+    Line 10: AIMessage (from langchain_core.messages)
+    Line 12: settings (from app.config)
+    Line 15: get_profile_context_for_llm (from app.services.nodes.rag_retriever)
+
+  POTENTIALLY UNUSED FUNCTIONS (3):
+    Line 135: response_builder_node
+    Line 155: build_system_prompt
+    Line 312: format_response_with_citations
+
+services/nodes/supervisor_agent_simplified.py:
+  Total imports: 16
+  Total functions: 9
+  Total classes: 2
+
+  UNUSED IMPORTS (3):
+    Line 6: json (import)
+    Line 15: redis_conversation_service (from app.services.redis_conversation_service)
+    Line 237: lark_mcp_client (from app.services.lark_mcp_client)
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 489: supervisor_agent_node_simplified
+    Line 670: route_from_supervisor_simplified
+
+services/nodes/user_profiling_updated.py:
+  Total imports: 14
+  Total functions: 4
+  Total classes: 0
+
+  UNUSED IMPORTS (2):
+    Line 7: Any (from typing)
+    Line 14: UserProfile (from app.services.data_models)
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 525: user_profiling_updated_node
+
+services/profile_service.py:
+  Total imports: 9
+  Total functions: 0
+  Total classes: 1
+
+  UNUSED IMPORTS (1):
+    Line 8: Session (from sqlalchemy.orm)
+
+services/prompt_loader.py:
+  Total imports: 5
+  Total functions: 4
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (2):
+    Line 69: clear_prompts_cache
+    Line 116: get_prompt
+
+services/redis_conversation_service.py:
+  Total imports: 16
+  Total functions: 0
+  Total classes: 1
+
+  UNUSED IMPORTS (6):
+    Line 7: Tuple (from typing)
+    Line 8: timedelta (from datetime)
+    Line 9: redis (import)
+    Line 10: LockError (from redis.exceptions)
+    Line 11: asyncio (import)
+    Line 13: settings (from app.config)
+
+services/redis_store.py:
+  Total imports: 9
+  Total functions: 0
+  Total classes: 1
+
+  UNUSED IMPORTS (1):
+    Line 8: timedelta (from datetime)
+
+services/utils.py:
+  Total imports: 4
+  Total functions: 1
+  Total classes: 0
+
+  POTENTIALLY UNUSED FUNCTIONS (1):
+    Line 10: visualize_graph

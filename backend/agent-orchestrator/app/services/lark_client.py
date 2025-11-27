@@ -124,23 +124,34 @@ class LarkClient:
         self,
         receive_id: str,
         content: str,
-        receive_id_type: str = "chat_id"
+        receive_id_type: str = "chat_id",
+        title: str = ""
     ) -> Optional[str]:
         """
         Send markdown/rich text message to Lark chat using REST API
-        
+
+        Uses the "post" message type with "md" tag for proper markdown rendering.
+        Supports Lark markdown syntax including:
+        - **bold**, *italic*, ~~strikethrough~~, ~underline~
+        - [hyperlinks](url)
+        - @mentions using <at user_id="xxx">name</at>
+        - Code blocks with ```language
+        - Ordered/unordered lists
+        - Quotes with >
+
         Args:
             receive_id: Chat ID, user ID, or email
             content: Markdown content
             receive_id_type: Type of receive_id
-            
+            title: Optional title for the post
+
         Returns:
             Message ID if successful, None otherwise
         """
         try:
             # Get app access token
             token = await self._get_app_access_token()
-            
+
             # Build request
             url = f"{self.lark_host}{self.send_message_uri}"
             params = {"receive_id_type": receive_id_type}
@@ -148,31 +159,36 @@ class LarkClient:
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json; charset=utf-8"
             }
-            # For markdown, use "post" msg_type with markdown format
+
+            # Use "post" msg_type with "md" tag for proper markdown rendering
+            # Reference: https://open.larksuite.com/document/ukTMukTMukTM/uMDMxEjLzATMx4yMwETM
             payload = {
                 "receive_id": receive_id,
                 "msg_type": "post",
                 "content": json.dumps({
                     "zh_cn": {
-                        "title": "",
-                        "content": [[{"tag": "text", "text": content}]]
+                        "title": title,
+                        "content": [[{
+                            "tag": "md",
+                            "text": content
+                        }]]
                     }
                 })
             }
-            
+
             async with httpx.AsyncClient() as client:
                 response = await client.post(url, params=params, headers=headers, json=payload)
                 response.raise_for_status()
-                
+
                 data = response.json()
                 if data.get("code") != 0:
                     logger.error(f"Failed to send markdown message: {data}")
                     return None
-                
+
                 message_id = data["data"]["message_id"]
                 logger.info(f"Sent markdown message {message_id} to {receive_id}")
                 return message_id
-            
+
         except Exception as e:
             logger.error(f"Error sending markdown message: {e}")
             return None

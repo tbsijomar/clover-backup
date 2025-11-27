@@ -3,7 +3,7 @@
  * Manages user authentication state and provides auth methods
  */
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import type { ReactNode } from "react";
 import { authApi, getRefreshToken, clearTokens, ApiError, getStoredUser, setStoredUser } from "./api";
 import type { User, AuthContextType } from "./types";

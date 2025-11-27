@@ -17,14 +17,23 @@ import type {
   UserUpdate,
   UserInvite,
   UserListResponse,
+  UserInvitation,
+  UserInvitationListResponse,
+  AcceptInvitationRequest,
+  Document,
+  DocumentListResponse,
+  DocumentDeleteResponse,
   DashboardResponse,
   ServiceHealth,
   AuditLogListResponse,
   APIError,
+  DatabaseSchemaResponse,
+  ChromaDBCollectionsResponse,
+  ChromaDBCollectionDocumentsResponse,
 } from "./types";
 
 // API configuration
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:7010";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 const API_PREFIX = "/api";
 
 // Token storage keys
@@ -158,6 +167,7 @@ async function request<T>(
 ): Promise<T> {
   const url = `${API_BASE_URL}${API_PREFIX}${endpoint}`;
   const accessToken = getAccessToken();
+  console.log(`Request to ${url} with options:`, options);
 
   const headers = normalizeHeaders(options.headers);
   const body = options.body;
@@ -234,6 +244,7 @@ export const authApi = {
    * Login with email and password
    */
   async login(credentials: LoginRequest): Promise<LoginResponse> {
+    console.log(`Login request with credentials: ${JSON.stringify(credentials)}`);
     const response = await request<LoginResponse>("/v1/auth/login", {
       method: "POST",
       body: JSON.stringify(credentials),
@@ -314,6 +325,79 @@ export const authApi = {
 
     return response;
   },
+
+  /**
+   * Accept invitation with token (deprecated - use invitationApi.accept instead)
+   */
+  async acceptInvitation(token: string): Promise<MessageResponse> {
+    return request<MessageResponse>(`/v1/auth/accept-invitation?token=${token}`, {
+      method: "POST",
+    });
+  },
+};
+
+// ==================== Invitation Management API ====================
+
+export const invitationApi = {
+  /**
+   * Create a new user invitation
+   */
+  async create(inviteData: UserInvite): Promise<UserInvitation> {
+    return request<UserInvitation>("/invitations", {
+      method: "POST",
+      body: JSON.stringify(inviteData),
+    });
+  },
+
+  /**
+   * List invitations with filtering and pagination
+   */
+  async list(params: {
+    page?: number;
+    page_size?: number;
+    status_filter?: string;
+  } = {}): Promise<UserInvitationListResponse> {
+    const queryParams = new URLSearchParams();
+
+    if (params.page) queryParams.append("page", params.page.toString());
+    if (params.page_size) queryParams.append("page_size", params.page_size.toString());
+    if (params.status_filter) queryParams.append("status_filter", params.status_filter);
+
+    const query = queryParams.toString();
+    const endpoint = query ? `/invitations?${query}` : "/invitations";
+
+    return request<UserInvitationListResponse>(endpoint, {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Get invitation by ID
+   */
+  async get(invitationId: string): Promise<UserInvitation> {
+    return request<UserInvitation>(`/invitations/${invitationId}`, {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Accept an invitation (admin only)
+   */
+  async accept(data: AcceptInvitationRequest): Promise<User> {
+    return request<User>("/invitations/accept", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  /**
+   * Cancel a pending invitation
+   */
+  async cancel(invitationId: string): Promise<MessageResponse> {
+    return request<MessageResponse>(`/invitations/${invitationId}`, {
+      method: "DELETE",
+    });
+  },
 };
 
 // ==================== User Management API ====================
@@ -348,7 +432,7 @@ export const userApi = {
   /**
    * Get user by ID
    */
-  async getUser(userId: number): Promise<User> {
+  async getUser(userId: string): Promise<User> {
     return request<User>(`/v1/users/${userId}`, {
       method: "GET",
     });
@@ -377,7 +461,7 @@ export const userApi = {
   /**
    * Update user
    */
-  async updateUser(userId: number, userData: UserUpdate): Promise<User> {
+  async updateUser(userId: string, userData: UserUpdate): Promise<User> {
     return request<User>(`/v1/users/${userId}`, {
       method: "PATCH",
       body: JSON.stringify(userData),
@@ -387,7 +471,7 @@ export const userApi = {
   /**
    * Deactivate user
    */
-  async deactivateUser(userId: number): Promise<MessageResponse> {
+  async deactivateUser(userId: string): Promise<MessageResponse> {
     return request<MessageResponse>(`/v1/users/${userId}/deactivate`, {
       method: "POST",
     });
@@ -396,7 +480,7 @@ export const userApi = {
   /**
    * Reactivate user
    */
-  async reactivateUser(userId: number): Promise<MessageResponse> {
+  async reactivateUser(userId: string): Promise<MessageResponse> {
     return request<MessageResponse>(`/v1/users/${userId}/reactivate`, {
       method: "POST",
     });
@@ -405,7 +489,7 @@ export const userApi = {
   /**
    * Delete user
    */
-  async deleteUser(userId: number): Promise<MessageResponse> {
+  async deleteUser(userId: string): Promise<MessageResponse> {
     return request<MessageResponse>(`/v1/users/${userId}`, {
       method: "DELETE",
     });
@@ -415,7 +499,7 @@ export const userApi = {
    * Get user activity logs
    */
   async getUserActivity(
-    userId: number,
+    userId: string,
     params: { page?: number; page_size?: number } = {}
   ): Promise<AuditLogListResponse> {
     const queryParams = new URLSearchParams();
@@ -517,19 +601,54 @@ export const dashboardApi = {
       method: "GET",
     });
   },
+
+  /**
+   * Get PostgreSQL database schema
+   */
+  async getPostgreSQLSchema(): Promise<DatabaseSchemaResponse> {
+    return request<DatabaseSchemaResponse>("/v1/dashboard/postgresql/schema", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Get ChromaDB collections
+   */
+  async getChromaDBCollections(): Promise<ChromaDBCollectionsResponse> {
+    return request<ChromaDBCollectionsResponse>("/v1/dashboard/chromadb/collections", {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Get ChromaDB collection documents
+   */
+  async getChromaDBCollectionDocuments(
+    collectionName: string,
+    page: number = 1,
+    pageSize: number = 20
+  ): Promise<ChromaDBCollectionDocumentsResponse> {
+    return request<ChromaDBCollectionDocumentsResponse>(
+      `/v1/dashboard/chromadb/collections/${collectionName}/documents?page=${page}&page_size=${pageSize}`,
+      {
+        method: "GET",
+      }
+    );
+  },
 };
 
 // ==================== Knowledge Base API ====================
 
-const INGESTION_BASE_URL = import.meta.env.VITE_INGESTION_API_URL || "http://127.0.0.1:7020";
-const INGESTION_PREFIX = "/api/v1";
+const INGESTION_BASE_URL = import.meta.env.VITE_INGESTION_API_URL || "/ingestion-api";
+const INGESTION_PREFIX = "/v1";
 
 /**
  * Make request to ingestion service
  */
 async function ingestionRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  isRetry = false
 ): Promise<T> {
   const url = `${INGESTION_BASE_URL}${INGESTION_PREFIX}${endpoint}`;
   const accessToken = getAccessToken();
@@ -563,6 +682,30 @@ async function ingestionRequest<T>(
     ...options,
     headers,
   });
+
+  // Handle 401 Unauthorized - try to refresh token
+  if (response.status === 401 && !isRetry) {
+    const refreshToken = getRefreshToken();
+
+    // Only try to refresh if we have a refresh token
+    if (refreshToken) {
+      try {
+        // Attempt to refresh the access token
+        await authApi.refreshToken(refreshToken);
+
+        // Retry the original request with new token
+        return ingestionRequest<T>(endpoint, options, true);
+      } catch {
+        // Refresh failed, clear tokens and throw original error
+        clearTokens();
+        const errorData: APIError = await response.json().catch(() => ({
+          detail: "Session expired. Please login again.",
+          timestamp: new Date().toISOString(),
+        }));
+        throw new ApiError(response.status, errorData);
+      }
+    }
+  }
 
   if (!response.ok) {
     const error: APIError = await response.json().catch(() => ({
@@ -801,6 +944,95 @@ export const knowledgeBaseApi = {
     return ingestionRequest<import("./types").GitHubIngestionResponse>("/ingest/github", {
       method: "POST",
       body: JSON.stringify(request),
+    });
+  },
+};
+
+// ==================== Document Management API ====================
+
+export const documentApi = {
+  /**
+   * List documents with filtering and pagination
+   */
+  async list(params: {
+    page?: number;
+    page_size?: number;
+    status?: string;
+  } = {}): Promise<DocumentListResponse> {
+    const queryParams = new URLSearchParams();
+
+    if (params.page) queryParams.append("page", params.page.toString());
+    if (params.page_size) queryParams.append("page_size", params.page_size.toString());
+    if (params.status) queryParams.append("status", params.status);
+
+    const query = queryParams.toString();
+    const endpoint = query ? `/documents?${query}` : "/documents";
+
+    return request<DocumentListResponse>(endpoint, {
+      method: "GET",
+    });
+  },
+
+  /**
+   * Get document by ID
+   */
+  async get(documentId: string): Promise<Document> {
+    return request<Document>(`/documents/${documentId}`, {
+      method: "GET",
+    });
+  },
+
+  /**
+   * View document file
+   */
+  getViewUrl(documentId: string): string {
+    const accessToken = getAccessToken();
+    return `${API_BASE_URL}${API_PREFIX}/documents/${documentId}/view?token=${accessToken}`;
+  },
+
+  /**
+   * Get image URLs for a document
+   */
+  getImageUrls(documentId: string, imageCount: number): string[] {
+    const accessToken = getAccessToken();
+    const urls: string[] = [];
+    for (let i = 0; i < imageCount; i++) {
+      urls.push(
+        `${API_BASE_URL}${API_PREFIX}/documents/${documentId}/images/${i}?token=${accessToken}`
+      );
+    }
+    return urls;
+  },
+
+  /**
+   * Delete document (cascade deletion from PostgreSQL, ChromaDB, and filesystem)
+   */
+  async delete(documentId: string): Promise<DocumentDeleteResponse> {
+    return request<DocumentDeleteResponse>(`/documents/${documentId}`, {
+      method: "DELETE",
+    });
+  },
+
+  /**
+   * Get document images list
+   */
+  async getImages(documentId: string): Promise<{
+    document_id: string;
+    images: Array<{
+      index: number;
+      path: string;
+      url: string;
+    }>;
+  }> {
+    return request<{
+      document_id: string;
+      images: Array<{
+        index: number;
+        path: string;
+        url: string;
+      }>;
+    }>(`/documents/${documentId}/images`, {
+      method: "GET",
     });
   },
 };

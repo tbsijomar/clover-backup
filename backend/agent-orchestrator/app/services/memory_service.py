@@ -2,18 +2,16 @@
 Memory Service for Semantic and Episodic Memory Management
 Handles CRUD operations and memory retrieval with caching
 """
-import json
 import hashlib
 import logging
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, desc, func
+from sqlalchemy import and_, desc
 
 from ..models import SemanticMemory, EpisodicMemory, MemoryCacheTracking, Conversation
 from ..database import get_db_context
-from .prompt_loader import get_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -234,7 +232,7 @@ class MemoryService:
         client_name: Optional[str] = None,
         min_success_score: float = 0.3,
         limit: int = 10
-    ) -> List[EpisodicMemory]:
+    ) -> List[Dict[str, Any]]:
         """
         Retrieve episodic memories for a user
 
@@ -246,7 +244,7 @@ class MemoryService:
             limit: Maximum results
 
         Returns:
-            List of EpisodicMemory instances
+            List of episodic memory dictionaries (not ORM objects to avoid detached instance errors)
         """
         with get_db_context() as db:
             query = db.query(EpisodicMemory).filter(
@@ -267,15 +265,33 @@ class MemoryService:
                 desc(EpisodicMemory.created_at)
             ).limit(limit).all()
 
-            # Update access tracking
+            # Update access tracking and convert to dicts before session closes
+            memory_dicts = []
             for memory in memories:
                 memory.last_accessed_at = datetime.utcnow()
                 memory.access_count += 1
+                
+                # Convert to dict while still in session to avoid detached instance errors
+                memory_dicts.append({
+                    "id": memory.id,
+                    "user_id": memory.user_id,
+                    "episode_type": memory.episode_type,
+                    "episode_summary": memory.episode_summary,
+                    "success_score": memory.success_score,
+                    "client_name": memory.client_name,
+                    "intent": memory.intent,
+                    "tags": memory.tags,
+                    "execution_time_ms": memory.execution_time_ms,
+                    "tokens_used": memory.tokens_used,
+                    "created_at": memory.created_at,
+                    "last_accessed_at": memory.last_accessed_at,
+                    "access_count": memory.access_count
+                })
 
             db.commit()
 
-            logger.info(f"Retrieved {len(memories)} episodic memories for user {user_id}")
-            return memories
+            logger.info(f"Retrieved {len(memory_dicts)} episodic memories for user {user_id}")
+            return memory_dicts
 
     async def search_episodic_by_similarity(
         self,
@@ -431,7 +447,7 @@ class MemoryService:
         conversation_id: UUID
     ) -> bool:
         """
-        Check if conversation needs summarization (>= 6 pairs)
+        Check if conversation needs summarization (>= 12 pairs)
 
         Args:
             conversation_id: Conversation ID
@@ -447,8 +463,8 @@ class MemoryService:
             if not conversation:
                 return False
 
-            # Summarize if >= 6 pairs and not summarized recently
-            needs_summary = conversation.message_pairs_count >= 6
+            # Summarize if >= 12 pairs and not summarized recently
+            needs_summary = conversation.message_pairs_count >= 12
 
             if conversation.last_summarized_at:
                 from datetime import timedelta

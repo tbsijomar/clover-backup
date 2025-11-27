@@ -568,6 +568,7 @@ async def ingest_github_repository(
             _metadata={
                 "source_type": "github_repository",
                 "repo_url": request.repo_url,
+                "system": request.system,
                 "metadata_tags": request.metadata_tags or [],
                 "exclude_patterns": request.exclude_patterns or [],
                 "include_patterns": request.include_patterns or [],
@@ -588,6 +589,7 @@ async def ingest_github_repository(
                 "branch": request.branch,
                 "max_file_size": request.max_file_size,
                 "metadata_tags": request.metadata_tags,
+                "system": request.system,
                 "user_role": request.user_role
             }
         )

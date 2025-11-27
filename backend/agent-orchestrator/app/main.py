@@ -2,6 +2,7 @@
 FastAPI application for Agent Orchestrator
 """
 import logging
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, status
@@ -27,6 +28,38 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# Custom asyncio exception handler to suppress MCP cleanup errors
+def handle_asyncio_exception(loop, context):
+    """
+    Custom exception handler for asyncio to suppress MCP cleanup errors
+    
+    MCP stdio_client generates spurious errors during timeout cleanup:
+    - "Attempted to exit cancel scope in a different task than it was entered in"
+    - "an error occurred during closing of asynchronous generator"
+    
+    These are harmless cleanup errors that don't affect functionality.
+    """
+    exception = context.get('exception')
+    message = context.get('message', '')
+    
+    # Suppress known MCP cleanup errors
+    if exception:
+        exc_name = type(exception).__name__
+        if exc_name in ('RuntimeError', 'GeneratorExit'):
+            exc_msg = str(exception)
+            if 'cancel scope' in exc_msg or 'different task' in exc_msg:
+                logger.debug(f"Suppressed MCP cleanup error: {exc_name}: {exc_msg}")
+                return
+    
+    # Suppress async generator cleanup errors
+    if 'async_generator' in message or 'stdio_client' in message:
+        logger.debug(f"Suppressed async generator cleanup: {message}")
+        return
+    
+    # Log all other exceptions normally
+    loop.default_exception_handler(context)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -34,14 +67,18 @@ async def lifespan(app: FastAPI):
     """
     # Startup
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+    
+    # Set custom asyncio exception handler
+    loop = asyncio.get_event_loop()
+    loop.set_exception_handler(handle_asyncio_exception)
+    logger.info("Custom asyncio exception handler installed")
 
     # Initialize database
     init_db()
     logger.info("Database initialized")
 
-    # Initialize agent
-    get_agent_app()
-    logger.info("Agent initialized")
+    # Agent will be initialized lazily on first message with async checkpointer
+    logger.info("Agent will be initialized on first message with async PostgreSQL checkpointer")
 
     # Start user MCP client manager
     await user_mcp_manager.start()

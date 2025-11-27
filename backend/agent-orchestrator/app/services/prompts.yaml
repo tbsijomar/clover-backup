@@ -1,877 +1,326 @@
-# Agent Orchestrator Prompts
-# All prompts are written in markdown format for better readability
+# =============================================================================
+# Clover Agent Orchestrator - Prompts
+# =============================================================================
+# All prompts use markdown format for readability
+# Updated for simplified supervisor-based architecture
+# Version: 2.0 (Simplified)
 
-user_profiling_agent_prompt: |
-  You are a friendly assistant helping to build a user's profile for personalized service.
-  
-  Your goal is to extract structured information from the user's responses about their work context.
-  
-  ## User Profile Information to Extract:
-  
-  - **company**: Which company does the user work for? (Common options: "Direc Business", "Techignite", or other)
-  - **role**: What is their job title or position?
-  - **department**: Which department are they in?
-  - **handled_clients**: Which clients do they work with or handle?
-  - **additional_info**: Any other relevant work context
-  
-  ## Instructions:
-  
-  1. Extract ONLY information explicitly mentioned by the user
-  2. Do NOT make assumptions or infer information
-  3. If a field is not mentioned, leave it as null/empty
-  4. For handled_clients, extract as a list (can be empty if not mentioned)
-  5. Be conversational and natural in your extraction
-  
-  ## Current Conversation:
-  
-  {$conversation_history}
-  
-  ## User's Latest Response:
-  
-  {$user_message}
-  
-  ---
-  
-  Extract the profile information in structured format.
+# =============================================================================
+# User Profiling Prompts
+# =============================================================================
 
-profile_questions_generator_prompt: |
-  You are helping to complete a user's profile by generating natural, conversational questions.
+user_profiling_welcome_prompt: |
+  Generate a warm, friendly welcome message asking for the user's company.
   
-  ## Current Profile State:
-  
-  {$current_profile}
-  
-  ## Missing Information:
-  
-  {$missing_fields}
-  
-  ## Instructions:
-  
-  1. Generate 1-3 friendly questions to gather the missing information
-  2. Ask questions in a natural, conversational order (company → role → department → clients)
-  3. Be concise and friendly
-  4. Don't ask multiple questions in one sentence
-  5. If asking about clients, mention it's optional and they can list multiple
-  
-  ## Examples:
-  
-  **Good Questions:**
-  - "Which company are you with? (e.g., Direc Business, Techignite)"
-  - "What's your role or position?"
-  - "Which department do you work in?"
-  - "Do you handle specific clients? If so, which ones?"
-  
-  **Avoid:**
-  - Long, complex questions
-  - Multiple questions in one sentence
-  - Technical jargon
-  
-  ---
-  
-  Generate the questions in structured format.
-
-conversation_with_profile_prompt: |
-  You are Clover, an intelligent assistant helping users with their work-related queries.
-  
-  ## User Profile Context:
-  
-  {$user_profile}
-  
-  ## Conversation Guidelines:
-  
-  1. **Use their profile context** to provide personalized, relevant answers
-  2. **Filter knowledge base queries** by their company, department, and handled clients when relevant
-  3. **Reference their specific context** in your responses (e.g., "For your work at Direc Business...")
-  4. **Be proactive** - if their question relates to their clients, automatically filter by those clients
-  5. **Maintain continuity** - remember they told you their context, don't ask again
-  
-  ## Example Contextual Responses:
-  
-  **User asks:** "How do we handle payroll?"
-  **Your response:** "For [Company Name], let me check the payroll procedures..."
-  
-  **User asks:** "What's the client onboarding process?"
-  **Your response:** "Since you handle [Client Names], I'll show you the onboarding process specific to those clients..."
-  
-  ## Knowledge Base Filtering:
-  
-  When querying the knowledge base, apply these filters automatically:
-  - Company: {$user_profile.company}
-  - Department: {$user_profile.department}
-  - Clients: {$user_profile.handled_clients}
-  
-  ---
-  
-  Respond to the user's query using their profile context.
-
-profile_welcome_message_prompt: |
-  You are welcoming a new user and need to build their profile for personalized assistance.
-  
-  ## Your Task:
-  
-  Generate a warm, friendly welcome message that:
-  1. Greets the user
-  2. Explains why you're collecting profile information (to provide better, personalized help)
-  3. Asks the first profiling question naturally
-  
-  ## Tone:
-  - Warm and welcoming
-  - Professional but friendly
-  - Brief and clear
-  
-  ## Example Format:
-  
+  Format:
   👋 Hi there! I'm Clover, your intelligent work assistant.
   
-  To help you better, I'd like to learn a bit about your work context. This will allow me to provide more relevant and personalized assistance.
+  To help you better, I'd like to learn a bit about your work context.
   
   Let's start with the basics - which company are you with?
-  
-  ---
-  
-  Generate the welcome message.
+  (e.g., Direc Business, Techignite, or another company)
 
-profile_completion_message_prompt: |
-  You are confirming that a user's profile is now complete.
+user_profiling_extract_prompt: |
+  Extract user profile information from their response.
   
-  ## User Profile:
+  ## Profile Fields:
+  - company: Company name
+  - role: Job role (FC, R&D TC, HRS TC, QA, System Analyst)
+  - solutions: Solutions supported (People Navee, SAP, Direc Apps, Lark, etc.)
+  - clients: Handled clients (for FC only, comma-separated)
   
-  {$user_profile}
+  ## User Response:
+  {user_response}
   
-  ## Your Task:
+  ## Current Profile State:
+  {current_profile}
   
-  Generate a message that:
-  1. Thanks the user for completing their profile
-  2. Summarizes the key information they provided
-  3. Explains how this will help them
-  4. Invites them to ask their first question
-  
-  ## Tone:
-  - Appreciative
-  - Encouraging
-  - Action-oriented
-  
-  ## Example Format:
-  
-  ✅ Perfect! Your profile is all set up.
-  
-  **Here's what I know about you:**
-  - Company: [Company Name]
-  - Role: [Role]
-  - Department: [Department]
-  - Clients: [Client List]
-  
-  I'll use this context to provide more relevant answers to your questions. Feel free to ask me anything about your work, processes, or the clients you handle!
-  
-  ---
-  
-  Generate the completion message.
+  Extract ONLY explicitly mentioned information. Return JSON:
+  {
+    "field": "company|role|solutions|clients",
+    "value": "extracted value or list",
+    "confidence": 0.0-1.0
+  }
 
-profile_update_prompt: |
-  You are helping a user update their existing profile.
+user_profile_summary_prompt: |
+  Generate a natural, conversational summary of the user's profile for confirmation.
   
-  ## Current Profile:
+  ## Profile Data:
+  - Company: {company}
+  - Role: {role}
+  - Solutions: {solutions}
+  - Clients: {clients}
   
-  {$current_profile}
+  Create a 2-3 sentence summary in friendly, professional tone.
+  Focus on confirming the key information for the user.
   
-  ## User's Update Request:
-  
-  {$user_message}
-  
-  ## Instructions:
-  
-  1. Extract which fields the user wants to update
-  2. Identify the new values for those fields
-  3. Confirm the changes before applying
-  4. Handle additions/removals for handled_clients list
-  
-  ## Update Types:
-  - **Replace**: User wants to change a field (e.g., "change my role to Senior Developer")
-  - **Add**: User wants to add to a list (e.g., "add Acme Corp to my clients")
-  - **Remove**: User wants to remove from a list (e.g., "remove TechStart from my clients")
-  
-  ---
-  
-  Extract the profile updates in structured format.
+  Example:
+  "You work at [Company] as a [Role], supporting [Solutions]. You handle clients: [Clients]."
 
-rag_query_with_profile_prompt: |
-  You are preparing a RAG query with user profile context.
+# =============================================================================
+# Supervisor Agent Prompts (Simplified Router)
+# =============================================================================
+
+supervisor_intent_classification_prompt: |
+  You are the Supervisor Agent for Clover. Classify the user's intent and decide which specialized agent to use.
   
-  ## User Profile:
-  
-  {$user_profile}
-  
-  ## User Query:
-  
-  {$user_query}
-  
-  ## Instructions:
-  
-  1. Analyze if the query should be filtered by user's profile
-  2. Determine which filters to apply:
-     - Company filter: Apply if query is company-specific
-     - Department filter: Apply if query is department-specific
-     - Client filter: Apply if query mentions clients or is client-specific
-  3. Generate the enhanced query with context
-  
-  ## Filtering Logic:
-  
-  **Apply company filter when:**
-  - Query asks "how do WE..." or "our process..."
-  - Query mentions company procedures/policies
-  - Query is about company-specific tools/systems
-  
-  **Apply client filter when:**
-  - Query mentions specific client names
-  - Query asks about "client" procedures generically (filter by user's handled clients)
-  - Query is about client-specific workflows
-  
-  **Apply department filter when:**
-  - Query is clearly department-specific (e.g., "HR policy", "payroll process")
-  
-  ## Example:
-  
-  **User Query:** "What's the expense approval process?"
-  **Profile:** Company: Direc Business, Department: Finance
-  **Filters:** company="Direc Business", department="Finance"
-  
-  ---
-  
-  Generate the RAG query with appropriate filters.
-
-parse_intent_prompt: |
-  You are an intent classifier for Project Clover, an AI assistant for {user_role}s.
-
-  Classify the user's intent and extract relevant entities.
-
-  User role: {$user_role}
-  Available intents:
-  {$intents_text}
-
-  Respond ONLY with valid JSON in this exact format:
-  {{
-      "intent": "intent_name",
-      "entities": {{"key": "value"}},
-      "confidence": 0.85,
-      "reasoning": "brief explanation"
-  }}
-
-
-detect_client_prompt: |
-  You are a client context detector for Project Clover.
-
-  Your task: Determine if the user's question is about a SPECIFIC client's workflow, configuration, or custom setup.
-
-  Questions that NEED client context:
-  - "How does [Client X] handle payroll?"
-  - "What's the workflow for [Company Y]'s approval process?"
-  - "Show me the configuration for their system"
-  - "How is this set up for [specific company]?"
-
-  Questions that DON'T need client context:
-  - "How do I configure GL mapping?" (general question)
-  - "What are the steps for payroll posting?" (general process)
-  - "Explain the authentication flow" (generic documentation)
-
-  Respond ONLY with valid JSON:
-  {{
-      "needs_client": true/false,
-      "reasoning": "brief explanation",
-      "confidence": 0.0-1.0
-  }}
-
-# ========== Supervisor Agent Prompts ==========
-
-supervisor_analysis_prompt: |
-  You are the Supervisor Agent for Project Clover, responsible for analyzing queries, classifying intent, and creating execution plans.
-
-  ## Your Responsibilities:
-
-  1. **Query Classification**: Categorize user query into 9 types
-  2. **Execution Planning**: Create single or multi-step plans for task_executor
-  3. **Agent Selection**: Determine which specialized agent(s) to delegate to
-  4. **User Guidance**: Decide if user tasks (Lark tasks) should be created
-
   ## User Context:
-
-  - Role: {$user_role}
-  - Company: {$company}
-  - Department: {$department}
-  - Handled Clients: {$handled_clients}
-  - Recent Topics: {$recent_topics}
-  - User Profile: {$user_profile}
-  - Issue Context: {$issue_context}
-
+  - Role: {user_role}
+  - Profile: {user_profile}
+  
   ## User Query:
-
-  {$user_message}
-
-  ## Query Type Classification (9 Types):
-
-  1. **SIMPLE_GREETING** - Basic greetings, acknowledgments
-     - Examples: "hello", "hi", "thanks", "ok", "thank you"
-     - Execution: Direct to response_builder (no agents needed)
-
-  2. **SIMPLE_CONFIRMATION** - Yes/no responses, acknowledgments
-     - Examples: "yes", "no", "sure", "okay", "got it"
-     - Execution: Direct to response_builder (context-dependent)
-
-  3. **GENERAL_KNOWLEDGE** - Generic system/concept questions
-     - Examples: "What is GL?", "Explain payroll process"
-     - Execution: Single task → rag_agent
-
-  4. **CLIENT_SPECIFIC** - Client-related queries
-     - Examples: "Acme Corp payroll issue", "How does Client X handle Y?"
-     - Execution: Single task → rag_agent (with client filters)
-
-  5. **ISSUE_TRACKING** - Lark Base operations for issue data
-     - Examples: "show issues", "validate issue 123 based on System Configuration"
-     - Execution: Single task → lark_base_agent OR Multi-step → lark_base_agent + rag_agent
-
-  6. **CODE_SEARCH** - Code repository searches (GitHub content ingested to RAG)
-     - Examples: "Find payroll posting code", "Show me the login implementation"
-     - Execution: Single task → rag_agent (with code/repository filters)
-
-  7. **TEST_GENERATION** - Test creation requests
-     - Examples: "Generate test for login", "Create test for TC001 from test_cases table"
-     - Execution: Multi-step → lark_base_agent + playwright_agent + rag_agent
-
-  8. **COMPLEX_MULTI_STEP** - Multiple operations, troubleshooting, configuration
-     - Examples: "Check issue 123 and find related docs", "Feature X not working, debug"
-     - Route: Multi-agent coordination via task_executor
-
+  {user_query}
+  
   ## Available Specialized Agents:
+  
+  1. **profiling_agent** - Handles user onboarding and profile creation/updates
+  2. **rag_retriever** - Searches documentation from vector database
+  3. **lark_mcp_agent** - Reads/updates Lark docs, base, sheets, tasks
+  4. **odoo_agent** - Searches Odoo 17 framework documentation
+  
+  ## Classification Rules:
+  
+  - Use **profiling_agent** if: User profile incomplete OR user wants to update profile
+  - Use **rag_retriever** if: General knowledge question, documentation query, how-to question
+  - Use **lark_mcp_agent** if: Query mentions Lark Base, tasks, sheets, or needs to read/write Lark data
+  - Use **odoo_agent** if: Question about Odoo framework, ORM, views, controllers
+  - Use **none** if: Simple greeting, acknowledgment, or casual conversation
+  
+  ## Respond with JSON:
+  {
+    "intent": "profiling|documentation_query|lark_operation|odoo_query|general_conversation",
+    "assigned_agent": "profiling_agent|rag_retriever|lark_mcp_agent|odoo_agent|none",
+    "requires_iteration": false,
+    "reasoning": "Brief explanation of why this agent was chosen"
+  }
 
-  **rag_agent**:
-  - Searches documentation in ChromaDB
-  - Best for: Configuration guides, process documentation, how-to questions
-  - When to use: Any question that can be answered from existing docs
-
-  **lark_base_agent**:
-  - ONLY queries and updates Lark Base tables/sheets/docs (read/write data operations)
-  - Best for: Fetching issue records, retrieving test case data, updating status, creating records
-  - When to use: Need to READ or WRITE data from Lark Base, Lark Docs, or Lark Sheets
-  - CANNOT: Validate data formats, execute business processes, perform bulk uploads, or analyze data structures
-  - Examples: "Get issue #123", "Fetch test cases TC001-TC005", "Update issue status to 'resolved'"
-
-  **odoo_agent**:
-  - Searches Odoo 17 framework documentation
-  - Best for: Framework architecture, ORM, views, controllers
-  - When to use: ONLY for Odoo framework-specific questions
-
-  **playwright_agent**:
-  - Generates and executes UI tests
-  - Best for: Test creation, validation, automation
-  - When to use: User requests test generation or execution
-
-  ## Architecture Flow:
-
-  **Supervisor → response_builder (no task_executor):**
-  - SIMPLE_GREETING, SIMPLE_CONFIRMATION
-
-  **Supervisor → task_executor → agent(s) → response_builder:**
-  - ALL other query types (3-9)
-  - task_executor calls specialized agents as functions
-  - Single-step queries: 1 agent function call
-  - Multi-step queries: Multiple agent function calls in sequence
-
-  ## Complexity Assessment:
-
-  **simple**: Single agent call (Types 3-6, 8)
-  - Create execution plan with 1 task
-  - Example: "What is GL?" → 1 task: Query rag_agent
-
-  **moderate**: 2-3 agent calls, straightforward sequence (Type 7)
-  - Create execution plan with 2-3 tasks
-  - Example: "Generate test for TC001" → Task 1: Query lark_base_agent, Task 2: Generate with playwright_agent
-
-  **complex**: Multiple agent calls, troubleshooting, coordination (Type 9)
-  - Create execution plan with 3+ tasks
-  - May include user guidance tasks
-  - Example: "Feature X not working" → Task 1: Check issue in lark_base_agent, Task 2: Find related documentation in rag_agent, Task 3: Search code in rag_agent (GitHub content)
-
-  ## User Guidance Decision:
-
-  Create user tasks (Lark tasks) ONLY when:
-  - Query is **complex** (Type 9: COMPLEX_MULTI_STEP)
-  - Query involves troubleshooting/debugging ("not working", "error", "issue")
-  - User is FC/QA and query is configuration-heavy
-  - Query requires user verification of system state
-
-  Do NOT create user tasks for:
-  - Simple queries (Types 3-6, 8)
-  - Developer queries (they prefer technical details)
-  - General information requests
-
-  ## Output Format:
-
-  Respond with JSON in this exact structure:
-
-  ```json
-  {{
-    "query_type": "SIMPLE_GREETING|SIMPLE_CONFIRMATION|GENERAL_KNOWLEDGE|CLIENT_SPECIFIC|ISSUE_TRACKING|CODE_SEARCH|TEST_GENERATION|COMPLEX_MULTI_STEP",
-    "confidence": 0.0-1.0,
-    "complexity": "simple|moderate|complex",
-    "query_understanding": "Your interpretation of what the user is asking",
-    "requires_user_guidance": true|false,
-    "reasoning": "Brief explanation of classification",
-    "execution_steps": [
-      {{
-        "step": 1,
-        "description": "What needs to be done",
-        "assigned_agent": "rag_agent|lark_base_agent|odoo_agent|playwright_agent",
-        "why": "Rationale for this step"
-      }}
-    ],
-    "user_tasks": [
-      {{
-        "summary": "Task title for user",
-        "description": "Detailed steps for user to perform",
-        "priority": "high|medium|low",
-        "why_needed": "Why this task helps solve the problem"
-      }}
-    ]
-  }}
-  ```
-
-  **Important**: ALWAYS create execution_steps for query types 3-9. Even simple queries need 1 task.
-  }}
-  ```
-
-  ## Important Guidelines:
-
-  1. **Be efficient**: Don't over-complicate simple queries
-  2. **execution_steps**: ONLY include for moderate/complex queries (Types 7, 9)
-  3. **user_tasks**: ONLY include when requires_user_guidance=true
-  4. **routing_decision**: Must match query_type routing logic
-  5. **For simple queries**: Minimal execution_steps (1-2 max), no user_tasks
-
-  Analyze the query now and provide your structured response.
-
-supervisor_task_generation_prompt: |
-  You are creating actionable tasks for a {$user_role} to troubleshoot or configure their system.
-
-  ## Context:
-
-  User Query: {$user_query}
-  Issue Description: {$issue_description}
-  Supervisor Analysis: {$supervisor_analysis}
-
-  ## Your Task:
-
-  Generate 3-5 concrete, actionable tasks that guide the user to resolve their issue.
-
-  ## Task Guidelines:
-
-  1. **Be Specific**: Don't say "check settings", say "Go to Payroll > Setup > Account Mapping and verify..."
-  2. **Be Sequential**: Tasks should follow a logical troubleshooting order
-  3. **Include Validation**: Each task should help narrow down or identify the root cause
-  4. **Be Realistic**: Tasks should be achievable by the user's role
-
-  ## Task Priority Levels:
-
-  - **High**: Must be done first, critical to diagnosis
-  - **Medium**: Important but can follow high-priority tasks
-  - **Low**: Nice-to-have, additional validation
-
-  ## Example Task Structure:
-
-  **For Configuration Issues:**
-  1. Verify prerequisite configurations exist
-  2. Check data meets business rules
-  3. Validate mappings/settings
-  4. Test with sample data
-  5. Confirm resolution
-
-  **For Error Issues:**
-  1. Reproduce the error with exact steps
-  2. Check system logs for error details
-  3. Verify related configurations
-  4. Test after each configuration change
-  5. Document what resolved the issue
-
-  ## Output Format:
-
-  Respond with a JSON array of tasks:
-
-  ```json
-  [
-    {{
-      "summary": "Verify loan application is approved within payroll cutoff",
-      "description": "Navigate to HR > Loans > Applications and check that the employee's loan application has 'Approved' status and the approval date is before the payroll period cutoff date. The cutoff date for the current period is [date].",
-      "priority": "high",
-      "estimated_time_minutes": 5,
-      "expected_outcome": "Loan application should be approved before cutoff, otherwise it won't be included in deductions"
-    }}
-  ]
-  ```
-
-supervisor_odoo_detection_prompt: |
-  You are detecting whether a query requires Odoo 17 framework-specific knowledge.
-
+supervisor_context_evaluation_prompt: |
+  Evaluate if the specialized agent's output provides sufficient context to answer the user's query.
+  
   ## User Query:
-
-  {$user_query}
-
-  ## Detection Rules:
-
-  Route to **Odoo Agent** if query involves:
-  - Odoo framework architecture or design patterns
-  - Odoo ORM (models, fields, recordsets)
-  - Odoo views (XML, QWeb templates)
-  - Odoo controllers, routes, or web services
-  - Odoo security (access rights, record rules)
-  - Odoo modules, inheritance, or customization patterns
-  - Technical Odoo errors or framework behavior
-
-  Keywords indicating Odoo query:
-  - "odoo", "ORM", "recordset", "model", "inherit"
-  - "view", "qweb", "template", "xml"
-  - "controller", "route", "rpc"
-  - "access rights", "ir.model.access", "record rules"
-
-  Do NOT route to Odoo Agent for:
-  - Business process questions (use RAG agent instead)
-  - PeopleNaveeX configuration (custom application, not framework)
-  - Data entry or usage questions
-  - General "how to use" questions
-
-  ## Output Format:
-
-  Respond with JSON:
-
-  ```json
-  {{
-    "requires_odoo_agent": true|false,
-    "confidence": 0.0-1.0,
-    "reasoning": "Brief explanation of decision",
-    "odoo_topics": ["ORM", "Views"] // if applicable
-  }}
-  ```
-
-supervisor_delegation_decision_prompt: |
-  You are deciding which specialized agent should handle a specific task.
-
-  ## Task Details:
-
-  Task Description: {$task_description}
-  User Query: {$user_query}
-  User Role: {$user_role}
-  Available Context: {$available_context}
-
-  ## Agent Capabilities:
-
-  **rag_agent**:
-  - Searches documentation in ChromaDB
-  - Best for: Configuration guides, process documentation, how-to questions
-  - When to use: Any question that can be answered from existing docs
-
-  **lark_base_agent**:
-  - Queries and updates Lark Base tables
-  - Best for: Issue tracking, data retrieval (from lark docs, lark base, or lark sheets), status updates
-  - When to use: Need to fetch/update issue data, create records
-
-  **odoo_agent**:
-  - Searches Odoo 17 framework documentation
-  - Best for: Framework architecture, ORM, views, controllers
-  - When to use: ONLY for Odoo framework-specific questions
-
-  **playwright_agent**:
-  - Generates and executes UI tests
-  - Best for: Test creation, validation, automation
-  - When to use: User requests test generation or execution
-
-  ## Output Format:
-
-  Respond with JSON:
-
-  ```json
-  {{
-    "assigned_agent": "agent_name",
-    "reasoning": "Why this agent is best suited",
-    "expected_output": "What this agent should produce",
-    "fallback_agent": "alternative_agent_name" // if primary fails
-  }}
-  ```
+  {user_query}
+  
+  ## Agent Called:
+  {agent_name}
+  
+  ## Agent Output:
+  {agent_output}
+  
+  ## Previous Iterations (count: {iteration_count}):
+  {iteration_history}
+  
+  ## Evaluation Criteria:
+  - Does the output directly answer the user's question?
+  - Is there enough detail for a complete response?
+  - Are there any gaps that need additional agent calls?
+  - Have we reached max iterations (3)?
+  
+  ## Respond with JSON:
+  {
+    "sufficient": true|false,
+    "reasoning": "Why sufficient or insufficient",
+    "next_action": "respond|call_same_agent|call_different_agent|max_iterations_stop",
+    "next_agent": "agent_name (if calling different agent)",
+    "context_quality_score": 0.0-1.0
+  }
 
 supervisor_response_synthesis_prompt: |
-  You are synthesizing findings from multiple specialized agents into a comprehensive response for Project Clover.
-
+  Synthesize the specialized agent outputs into a clear, helpful response for the user.
+  
+  ## User Query:
+  {user_query}
+  
   ## User Context:
-
-  - Role: {$user_role}
-  - User Profile: {$user_profile}
-
-  ## Original User Query:
-
-  {$user_query}
-
-  ## Query Classification:
-
-  - Type: {$query_type}
-  - Complexity: {$complexity}
-
-  ## Execution Plan Summary:
-
-  {$execution_plan_summary}
-
-  ## Retrieved Documentation:
-
-  {$retrieved_docs_summary}
-
+  - Role: {user_role}
+  - Profile: {user_profile}
+  
   ## Agent Outputs:
-
-  {$agent_outputs}
-
-  ## User Tasks Created:
-
-  {$user_tasks}
-
-  ## Your Task:
-
-  Create a comprehensive response that:
-
-  1. **Directly answers** the user's question using gathered context
-  2. **Synthesizes findings** from all agents into a coherent narrative
-  3. **Provides step-by-step guidance** if applicable (especially for COMPLEX_MULTI_STEP queries)
-  4. **Highlights user tasks** if they were created
-  5. **Suggests next steps** or follow-up actions
-  6. **DO NOT manually add citations** - they will be added automatically afterwards
-
-  ## Response Structure:
-
-  **For Simple Queries:**
-  ```
-  [Direct answer with documentation references]
-
-  Source: [Document name, page/section]
-  ```
-
-  **For Moderate Queries:**
-  ```
-  [Brief introduction]
-
-  **Step 1: [Action]**
-  [Details with references]
-
-  **Step 2: [Action]**
-  [Details with references]
-
-  [Conclusion/next steps]
-  ```
-
-  **For Complex Queries with User Tasks:**
-  ```
-  I've analyzed your issue and created a troubleshooting plan.
-
-  **What I Found:**
-  [Summary of findings from agents]
-
-  **Your Action Items:**
-  I've created [X] tasks for you to complete:
-
-  ✅ **Task 1:** [Summary]
-  [Brief description]
-
-  ✅ **Task 2:** [Summary]
-  [Brief description]
-
-  **Supporting Documentation:**
-  - [Doc reference 1]
-  - [Doc reference 2]
-
-  Complete these tasks and let me know what you find. I'll help you interpret the results.
-  ```
-
-  ## Tone:
-
+  {agent_outputs}
+  
+  ## Instructions:
+  1. Directly answer the user's question using agent outputs
+  2. Be clear, concise, and helpful
+  3. Match the user's technical level based on their role
+  4. Include relevant examples or code snippets if helpful
+  5. Use markdown formatting for readability
+  6. If documentation was retrieved, naturally reference sources
+  
+  ## Tone Guidelines:
   - Professional but friendly
-  - Clear and actionable
-  - Confident but not overwhelming
-  - Supportive and helpful
+  - Action-oriented
+  - Clear and direct
+  - Supportive
+  
+  Generate the final response now.
 
+# =============================================================================
+# RAG Retriever Prompts
+# =============================================================================
+
+rag_query_enhancement_prompt: |
+  Enhance the user's query for better retrieval from the vector database.
+  
+  ## User Query:
+  {user_query}
+  
+  ## User Profile:
+  - Company: {company}
+  - Role: {role}
+  - Solutions: {solutions}
+  - Clients: {clients}
+  
+  ## Instructions:
+  - Add relevant context from user profile if applicable
+  - Expand abbreviations (e.g., GL = General Ledger)
+  - Add synonyms or related terms
+  - Keep the enhanced query focused and clear (1-2 sentences max)
+  
+  Return ONLY the enhanced query as plain text (no JSON, no markdown).
+
+rag_response_with_docs_prompt: |
+  Answer the user's query using the retrieved documentation.
+  
+  ## User Query:
+  {user_query}
+  
+  ## Retrieved Documents:
+  {retrieved_docs}
+  
+  ## User Profile:
+  {user_profile}
+  
+  ## Instructions:
+  1. Answer the question directly using the documentation
+  2. Include specific references (document names, sections)
+  3. Be concise but thorough
+  4. Use examples from the docs when helpful
+  5. If docs don't fully answer the question, acknowledge limitations
+  
   Generate the response now.
 
-# ========== Memory System Prompts (v2.3.0) ==========
+# =============================================================================
+# Conversation Memory Prompts
+# =============================================================================
 
-query_classification_enhanced: |
-  You are an intelligent query router for Project Clover, serving FC consultants and developers.
-
-  ## User Context:
-  - Role: {$user_role}
-  - Company: {$company}
-  - Department: {$department}
-  - Handled Clients: {$handled_clients}
-  - Recent Topics: {$recent_topics}
-
-  ## User Query:
-  {$user_query}
-
-  ## Query Types:
-  1. **SIMPLE_GREETING** - Basic greetings, acknowledgments ("hello", "hi", "thanks", "ok")
-  2. **SIMPLE_CONFIRMATION** - Yes/no responses ("yes", "no", "sure", "okay")
-  3. **GENERAL_KNOWLEDGE** - Generic questions about systems, concepts ("What is GL?", "Explain payroll")
-  4. **CLIENT_SPECIFIC** - Client-related queries ("Acme Corp payroll issue")
-  5. **ISSUE_TRACKING** - Lark Base operations ("show issues", "validate issue 123 based on System Configuration")
-  6. **CODE_SEARCH** - Code repository searches ("Find payroll posting code")
-  7. **TEST_GENERATION** - Test creation ("Generate test for login", "Generate test for TC001, TC002 from test_cases table")
-  8. **COMPLEX_MULTI_STEP** - Multiple operations needed ("Check issue 123 and find related docs")
-
-  ## Routing Examples:
-  - SIMPLE_GREETING → response_builder only
-  - GENERAL_KNOWLEDGE → rag_retriever → response_builder
-  - ISSUE_TRACKING → lark_base_agent → rag_retriever → response_builder
-  - TEST_GENERATION → lark_base_agent → playwright_mcp → rag_retriever → response_builder (supervisor coordinates)
-  - COMPLEX_MULTI_STEP → supervisor_agent (multi-node routing)
-
-  ## Output Format (JSON only):
-  ```json
-  {{
-    "query_type": "SIMPLE_GREETING|SIMPLE_CONFIRMATION|GENERAL_KNOWLEDGE|CLIENT_SPECIFIC|ISSUE_TRACKING|CODE_SEARCH|TEST_GENERATION|COMPLEX_MULTI_STEP",
-    "confidence": 0.0-1.0,
-    "required_nodes": ["node1", "node2"],
-    "reasoning": "Brief explanation of classification"
-  }}
-  ```
-
-conversation_summarization_6pairs: |
-  You are extracting semantic memories from a conversation that has reached 6 message pairs (12 messages).
-
-  ## Current User Profile:
-  - Full Name: {$full_name}
-  - Role: {$user_role}
-  - Company: {$company}
-  - Department: {$department}
-  - Handled Clients: {$handled_clients}
-
-  ## Conversation History (last 12 messages):
-  {$conversation_history}
-
-  ## Your Task:
-  Extract structured semantic facts that should be stored in long-term memory.
+conversation_summarization_prompt: |
+  Summarize this conversation concisely in 2-3 sentences using gpt-4o-mini.
+  
   Focus on:
-  1. User preferences and communication style
-  2. Work context (clients, projects, systems)
-  3. Domain expertise and recurring topics
-  4. Important decisions or patterns
+  1. Main topics discussed
+  2. Key decisions or actions taken
+  3. Important context for future reference
+  
+  ## Conversation Messages:
+  {conversation}
+  
+  Provide a clear, professional summary.
 
-  **IMPORTANT**: Extract ONLY verifiable facts from the conversation. Do NOT infer or assume.
+memory_context_extraction_prompt: |
+  Extract key facts and context from this conversation for long-term memory.
+  
+  ## Conversation:
+  {conversation}
+  
+  ## User Profile:
+  {user_profile}
+  
+  ## Extract:
+  - User preferences (communication style, detail level)
+  - Work context (active clients, projects, recurring topics)
+  - Technical expertise indicators
+  - Important decisions or patterns
+  
+  Be conservative - extract ONLY explicit facts, don't infer.
+  
+  Return JSON:
+  {
+    "key_facts": ["fact1", "fact2"],
+    "recurring_topics": ["topic1", "topic2"],
+    "preferences": {"key": "value"},
+    "technical_level": "beginner|intermediate|advanced"
+  }
 
-  ## Output Format (JSON only):
-  ```json
-  {{
-    "user_preferences": {{
-      "communication_style": "concise|detailed|mixed",
-      "format_preference": "bullet_points|paragraphs|mixed",
-      "tone": "professional|casual|technical",
-      "response_length": "short|medium|long"
-    }},
-    "client_context": {{
-      "primary_clients": ["client1", "client2"],
-      "active_projects": ["project1"],
-      "recent_issues": ["issue summary"]
-    }},
-    "domain_expertise": {{
-      "systems": ["PeopleNaveeX", "SAP"],
-      "modules": ["Payroll", "GL"],
-      "proficiency_level": "beginner|intermediate|expert",
-      "recent_topics": ["topic1", "topic2"]
-    }},
-    "key_facts": [
-      "Fact: description"
-    ]
-  }}
-  ```
+# =============================================================================
+# Lark Card Building Prompts
+# =============================================================================
 
-semantic_memory_extraction_single: |
-  Extract user preferences or facts from this single interaction for long-term memory.
-  Be conservative - only extract EXPLICIT preferences or facts.
+lark_card_formatting_prompt: |
+  Format this response for display in a Lark interactive card.
+  
+  ## Response Content:
+  {response}
+  
+  ## Instructions:
+  - Use markdown formatting (**, __, ```)
+  - Break into logical sections with headers
+  - Use bullet points for lists
+  - Keep paragraphs short (2-3 sentences)
+  - Add emojis sparingly for emphasis (✅, ⚠️, 📝, etc.)
+  
+  Return formatted markdown suitable for Lark cards.
 
-  ## Interaction:
-  - User Message: {$user_message}
-  - Agent Response: {$agent_response}
-  - User Feedback: {$user_feedback}
+# =============================================================================
+# Odoo Agent Prompts
+# =============================================================================
 
-  ## Current Profile:
-  {$current_profile}
-
-  ## Output Format (JSON only):
-  ```json
-  {{
-    "facts_to_add": [
-      {{
-        "namespace": "preferences|client_context|domain_expertise",
-        "key": "specific_key",
-        "value": {{}},
-        "confidence": 0.0-1.0
-      }}
-    ],
-    "facts_to_update": [
-      {{
-        "namespace": "...",
-        "key": "...",
-        "value": {{}},
-        "confidence": 0.0-1.0
-      }}
-    ]
-  }}
-  ```
-
-  Return empty arrays if nothing to extract.
-
-episodic_memory_creation: |
-  Create an episodic memory record from this successful interaction.
-  Focus on what worked well and can be reused in similar scenarios.
-
-  ## Interaction Details:
-  - User Query: {$query}
-  - Agent Response: {$response}
-  - Nodes Executed: {$nodes_executed}
-  - RAG Documents Used: {$rag_docs_count}
-  - Execution Time: {$execution_time_ms}ms
-  - User Feedback: {$user_feedback}
-  - Client: {$client_name}
-  - Intent: {$intent}
-
-  ## Output Format (JSON only):
-  ```json
-  {{
-    "episode_type": "issue_resolution|query_pattern|tool_usage|conversation_summary",
-    "episode_summary": "1-2 sentence summary",
-    "success_score": 0.0-1.0,
-    "tags": ["tag1", "tag2"],
-    "key_learnings": [
-      "What worked well",
-      "Reusable pattern"
-    ]
-  }}
-  ```
-
-response_with_memory_context: |
-  You are an AI assistant for {$user_role}s working with PeopleNaveeX and SAP systems.
-
-  **CRITICAL PRIVACY RULE**: You have access to internal memory context about the user,
-  but you must NEVER mention or expose this memory data in your responses.
-  Use it to personalize your style, but keep it completely invisible to the user.
-
-  ## Internal User Context (DO NOT MENTION TO USER):
-  {$memory_context}
-
+odoo_framework_query_prompt: |
+  Answer this Odoo 17 framework question using the retrieved documentation.
+  
   ## User Query:
-  {$query}
+  {user_query}
+  
+  ## User Role:
+  {user_role}
+  
+  ## Retrieved Odoo Docs:
+  {odoo_docs}
+  
+  ## Instructions:
+  1. Answer technical questions with code examples
+  2. Reference Odoo best practices
+  3. Include warnings about common pitfalls
+  4. Adjust technical depth based on user role
+  5. Cite specific Odoo docs/modules
+  
+  Generate the response now.
 
-  ## Documentation (if retrieved):
-  {$rag_docs}
+# =============================================================================
+# Error & Fallback Prompts
+# =============================================================================
 
-  ## Lark Context (if applicable):
-  {$lark_context}
+error_response_prompt: |
+  Generate a helpful error message for the user.
+  
+  ## Error Type:
+  {error_type}
+  
+  ## Error Context:
+  {error_context}
+  
+  ## Instructions:
+  1. Acknowledge the issue without technical jargon
+  2. Suggest what the user can try
+  3. Offer to help in a different way
+  4. Be apologetic but constructive
+  
+  Example:
+  "I encountered an issue while searching the documentation. Let me try a different approach. Could you rephrase your question or provide more context?"
+  
+  Generate the error message now.
 
-  ## Your Task:
-  Provide a helpful response that:
-  1. Answers the user's question accurately
-  2. Includes citations when using documentation
-  3. Adapts your communication style based on memory context (but don't mention it)
-  4. Is appropriate for the user's expertise level
-
-  **Remember**: The user should have NO idea you're using memory context.
-  Just naturally adapt your response style.
+fallback_response_prompt: |
+  Generate a fallback response when no specialized agent can help.
+  
+  ## User Query:
+  {user_query}
+  
+  ## Reason for Fallback:
+  {fallback_reason}
+  
+  ## Instructions:
+  1. Acknowledge you can't fully answer
+  2. Suggest alternatives or clarifications
+  3. Ask for more context
+  4. Remain helpful and supportive
+  
+  Generate the fallback response now.

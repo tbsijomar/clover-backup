@@ -49,6 +49,7 @@ class AgentState(TypedDict):
     user_profile: Optional[UserProfile]  # Complete user profile from Lark Base
     profile_complete: bool  # Whether user has completed profiling
     awaiting_profile_info: bool  # Whether we're collecting profile info
+    profiling_step: Optional[str]  # Current profiling step: "company", "role", "clients", "pn_version", "confirm"
 
     # Retrieved context
     issue_context: Optional[Dict[str, Any]]

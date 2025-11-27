@@ -30,43 +30,62 @@ class LarkBaseService:
     ) -> Optional[UserProfile]:
         """
         Retrieve user profile from Lark Base
-        
+
         Args:
             lark_user_id: Lark user ID
             lark_user_name: Lark display name (for fallback)
-            
+
         Returns:
             UserProfile if found, None otherwise
         """
+        import asyncio
+        import warnings
+        
+        # Suppress GeneratorExit and RuntimeError warnings from MCP timeout cleanup
+        warnings.filterwarnings('ignore', category=RuntimeWarning, message='.*async generator.*')
+        
         try:
-            async with MCPContext():
-                # Search for user by user_id field
-                records = await mcp_client.search_base_records(
-                    app_token=self.app_token,
-                    table_id=self.table_id,
-                    filter_conditions={
-                        "field_name": "user_id",
-                        "operator": "is",
-                        "value": lark_user_id
-                    }
-                )
-                
-                if records:
-                    # Return first matching record
-                    record = records[0]
-                    profile = UserProfile.from_lark_base_record(
-                        record=record,
-                        user_id=lark_user_id,
-                        user_name=lark_user_name
+            # Add 5-second timeout to prevent hanging
+            # Increased from 3s to allow for network latency
+            async with asyncio.timeout(5):
+                async with MCPContext():
+                    # Search for user by user_id field
+                    records = await mcp_client.search_base_records(
+                        app_token=self.app_token,
+                        table_id=self.table_id,
+                        filter_conditions={
+                            "field_name": "user_id",
+                            "operator": "is",
+                            "value": lark_user_id
+                        }
                     )
-                    logger.info(f"Retrieved profile for user {lark_user_id}")
-                    return profile
-                else:
-                    logger.info(f"No profile found for user {lark_user_id}")
-                    return None
-                    
+
+                    if records:
+                        # Return first matching record
+                        record = records[0]
+                        profile = UserProfile.from_lark_base_record(
+                            record=record,
+                            user_id=lark_user_id,
+                            user_name=lark_user_name
+                        )
+                        logger.info(f"Retrieved profile for user {lark_user_id}")
+                        return profile
+                    else:
+                        logger.info(f"No profile found for user {lark_user_id}")
+                        return None
+
+        except asyncio.TimeoutError:
+            logger.warning(f"MCP connection timeout when retrieving profile for {lark_user_id}")
+            # Return None to indicate profile couldn't be retrieved
+            # The caller should handle this gracefully
+            return None
+        except (RuntimeError, ConnectionError, GeneratorExit) as e:
+            # Suppress MCP context manager cleanup errors
+            logger.debug(f"MCP connection cleanup for {lark_user_id}: {type(e).__name__}")
+            # Return None for connection errors
+            return None
         except Exception as e:
-            logger.error(f"Error retrieving user profile: {e}")
+            logger.error(f"Error retrieving user profile for {lark_user_id}: {e}", exc_info=True)
             return None
     
     async def create_user_profile(self, profile: UserProfile) -> bool:

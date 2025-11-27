@@ -21,6 +21,28 @@ class UserStatusEnum(str, Enum):
     PENDING = "pending"
 
 
+class SolutionTypeEnum(str, Enum):
+    SAP_B1 = "SAP B1"
+    PN_LOTUS = "PN Lotus"
+    PN_V12 = "PN V12"
+    PN_V10 = "PN V10"
+
+
+class InvitationStatusEnum(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+
+class DocumentStatusEnum(str, Enum):
+    UPLOADING = "uploading"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    DELETED = "deleted"
+
+
 class TestStatusEnum(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
@@ -143,7 +165,15 @@ class UserResponse(BaseModel):
     lark_job_title: Optional[str]
     created_at: datetime
     last_login: Optional[datetime]
-    
+    requires_password_change: bool = False
+
+    @validator('id', pre=True)
+    def convert_uuid_to_str(cls, v):
+        """Convert UUID to string if needed"""
+        if v is None:
+            return v
+        return str(v)
+
     class Config:
         from_attributes = True
 
@@ -160,15 +190,22 @@ class UserListResponse(BaseModel):
 
 class AuditLogResponse(BaseModel):
     """Audit log response schema"""
-    id: int
-    user_id: Optional[int]
+    id: str
+    user_id: Optional[str]
     action: str
     resource_type: Optional[str]
     resource_id: Optional[str]
     details: Optional[dict]
     ip_address: Optional[str]
     created_at: datetime
-    
+
+    @validator('id', 'user_id', pre=True)
+    def convert_uuid_to_str(cls, v):
+        """Convert UUID to string if needed"""
+        if v is None:
+            return v
+        return str(v)
+
     class Config:
         from_attributes = True
 
@@ -311,6 +348,69 @@ class APIKeyListResponse(BaseModel):
     total: int
 
 
+# ==================== Database Schema Schemas ====================
+
+class TableColumn(BaseModel):
+    """Database table column schema"""
+    name: str
+    type: str
+    nullable: bool
+    primary_key: bool = False
+    foreign_key: Optional[dict] = None  # {"table": "...", "column": "..."}
+
+
+class DatabaseTable(BaseModel):
+    """Database table schema"""
+    name: str
+    columns: List[TableColumn]
+
+
+class DatabaseRelationship(BaseModel):
+    """Database table relationship"""
+    from_table: str
+    from_column: str
+    to_table: str
+    to_column: str
+    relationship_type: str  # "one-to-many", "many-to-one", "one-to-one"
+
+
+class DatabaseSchemaResponse(BaseModel):
+    """PostgreSQL database schema response"""
+    tables: List[DatabaseTable]
+    relationships: List[DatabaseRelationship]
+
+
+# ==================== ChromaDB Schemas ====================
+
+class ChromaDBDocument(BaseModel):
+    """ChromaDB document schema"""
+    id: str
+    content: str
+    metadata: dict
+    distance: Optional[float] = None
+
+
+class ChromaDBCollection(BaseModel):
+    """ChromaDB collection schema"""
+    name: str
+    document_count: int
+    metadata: Optional[dict] = None
+
+
+class ChromaDBCollectionsResponse(BaseModel):
+    """ChromaDB collections response"""
+    collections: List[ChromaDBCollection]
+
+
+class ChromaDBCollectionDocumentsResponse(BaseModel):
+    """ChromaDB collection documents response"""
+    collection_name: str
+    documents: List[ChromaDBDocument]
+    total_count: int
+    page: int
+    page_size: int
+
+
 # ==================== Generic Response Schemas ====================
 
 class MessageResponse(BaseModel):
@@ -324,3 +424,120 @@ class ErrorResponse(BaseModel):
     detail: str
     error_code: Optional[str] = None
     timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+
+# ==================== User Invitation Schemas ====================
+
+class UserInvitationCreate(BaseModel):
+    """Create user invitation schema"""
+    invitee_email: EmailStr
+    invitee_name: Optional[str] = None
+    solution_type: SolutionTypeEnum
+    role: UserRoleEnum = UserRoleEnum.FC
+
+
+class UserInvitationResponse(BaseModel):
+    """User invitation response schema"""
+    id: str
+    inviter_id: str
+    invitee_email: str
+    invitee_name: Optional[str]
+    solution_type: SolutionTypeEnum
+    role: UserRoleEnum
+    status: InvitationStatusEnum
+    expires_at: datetime
+    accepted_at: Optional[datetime]
+    created_at: datetime
+
+    @validator('id', 'inviter_id', pre=True)
+    def convert_uuid_to_str(cls, v):
+        if v is None:
+            return v
+        return str(v)
+
+    class Config:
+        from_attributes = True
+
+
+class UserInvitationListResponse(BaseModel):
+    """User invitation list response schema"""
+    invitations: List[UserInvitationResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class AcceptInvitationRequest(BaseModel):
+    """Accept invitation request schema"""
+    invitation_token: str
+    password: str = Field(..., min_length=8)
+    full_name: Optional[str] = None
+
+    @validator('password')
+    def validate_password_strength(cls, v):
+        if not any(c.isupper() for c in v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not any(c.islower() for c in v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not any(c.isdigit() for c in v):
+            raise ValueError('Password must contain at least one digit')
+        return v
+
+
+# ==================== Document Schemas ====================
+
+class DocumentResponse(BaseModel):
+    """Document response schema"""
+    id: str
+    admin_uid: str
+    filename: str
+    original_filename: str
+    file_size_bytes: Optional[int]
+    file_format: str
+    mime_type: Optional[str]
+    images_extracted: int
+    chromadb_collection: Optional[str]
+    chromadb_doc_count: int
+    tags: List[str]
+    metadata: Optional[dict]
+    status: DocumentStatusEnum
+    error_message: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+    completed_at: Optional[datetime]
+
+    @validator('id', 'admin_uid', pre=True)
+    def convert_uuid_to_str(cls, v):
+        if v is None:
+            return v
+        return str(v)
+
+    class Config:
+        from_attributes = True
+
+
+class DocumentListResponse(BaseModel):
+    """Document list response schema"""
+    documents: List[DocumentResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class DocumentUploadResponse(BaseModel):
+    """Document upload response schema"""
+    document_id: str
+    filename: str
+    file_path: str
+    status: DocumentStatusEnum
+    message: str
+
+
+class DocumentDeleteResponse(BaseModel):
+    """Document delete response schema"""
+    document_id: str
+    filename: str
+    deleted_from_postgres: bool
+    deleted_from_chromadb: bool
+    deleted_from_filesystem: bool
+    message: str

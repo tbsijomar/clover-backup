@@ -1,5 +1,5 @@
 """
-Conversation Summarizer Node - Auto-summarize conversations at 6 pairs (v2.3.0+)
+Conversation Summarizer Node - Auto-summarize conversations at 12 pairs (v2.3.0+)
 Extracts semantic memories and trims conversation history
 """
 import logging
@@ -8,26 +8,22 @@ from typing import Dict, Any, List
 from datetime import datetime
 from uuid import UUID
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import SystemMessage
 
 from app.config import settings
 from app.services.agent_state import AgentState
 from app.services.memory_service import get_memory_service
 from app.services.prompt_loader import get_prompt
-from app.database import get_db_context
-from app.models import Conversation
 
 logger = logging.getLogger(__name__)
 
-
 async def conversation_summarizer_node(state: AgentState) -> AgentState:
     """
-    Check and summarize conversation if >= 6 message pairs
+    Check and summarize conversation if >= 12 message pairs
 
     Workflow:
-    1. Check if conversation_id exists and has >= 6 pairs
-    2. Extract last 12 messages (6 pairs)
+    1. Check if conversation_id exists and has >= 12 pairs
+    2. Extract last 24 messages (12 pairs)
     3. Use LLM to summarize and extract semantic facts
     4. Save extracted facts to semantic_memory
     5. Mark conversation as summarized
@@ -68,16 +64,16 @@ async def conversation_summarizer_node(state: AgentState) -> AgentState:
 
         logger.info("Conversation needs summarization - proceeding")
 
-        # Extract last 12 messages (6 pairs)
+        # Extract last 24 messages (12 pairs)
         messages = state.get("messages", [])
-        if len(messages) < 12:
+        if len(messages) < 24:
             logger.warning(f"Not enough messages for summarization: {len(messages)}")
             return state
 
-        last_12_messages = messages[-12:]
+        last_24_messages = messages[-24:]
 
         # Format conversation history
-        conversation_history = _format_conversation_for_summarization(last_12_messages)
+        conversation_history = _format_conversation_for_summarization(last_24_messages)
 
         # Extract user context
         full_name = "Unknown"
